@@ -122,12 +122,37 @@
   line-height: 22px;
 }
 
-.research-home + .mg-partners-section + .mg-footer .mg-footer-column :is(a, span, p) {
+.research-home + .mg-partners-section + .mg-footer .mg-footer-column :is(a, p) {
   margin: 0;
   color: #57616f;
   font-size: 13px;
   line-height: 22px;
   overflow-wrap: anywhere;
+}
+
+.mg-footer .mg-footer-column a {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  align-items: center;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.research-home + .mg-partners-section + .mg-footer .mg-footer-column a:is(:hover, :focus-visible) {
+  color: #165dff;
+}
+
+.mg-footer .mg-footer-column a:focus-visible {
+  outline: 2px solid #165dff;
+  outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .mg-footer .mg-footer-column a {
+    min-height: 32px;
+  }
 }
 
 .research-home + .mg-partners-section + .mg-footer .mg-footer-bottom {
