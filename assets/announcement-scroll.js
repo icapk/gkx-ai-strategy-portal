@@ -24,11 +24,9 @@ customElements.define("portal-announcement-text", PortalAnnouncementText);
 const announcementStripTemplate = document.createElement("template");
 announcementStripTemplate.innerHTML = `
   <span class="announcement-strip-label">公告</span>
-  <a class="announcement-strip-detail">
-    <portal-announcement-text><span></span></portal-announcement-text>
-    <span class="announcement-strip-link">查看详情
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-    </span>
+  <portal-announcement-text><span></span></portal-announcement-text>
+  <a class="announcement-strip-link">查看详情
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
   </a>
   <button class="announcement-strip-close" type="button" aria-label="关闭公告" title="关闭公告">
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10m0-10L3 13"/></svg>
@@ -57,7 +55,7 @@ class PortalAnnouncementStrip extends HTMLElement {
       });
     } else {
       close.id = "announcementClose";
-      this.link.id = "announcementContent";
+      this.copy.parentElement.id = "announcementContent";
       this.copy.id = "announcementText";
       close.addEventListener("click", () => this.dispatchEvent(new Event("announcement-dismiss")));
     }
