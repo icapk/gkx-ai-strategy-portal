@@ -26,6 +26,7 @@ python3 -m http.server 8000
 ## 页面结构
 
 - `index.html`：门户首页
+- 首页页脚的四个独立文字页为[中心简介](center-introduction.html)、[联系我们](contact.html)、[用户协议](user-agreement.html)和[隐私政策](privacy-policy.html)。
 - `ai-research.html`：AI 科研落地页
 - `strategy.html`：战略咨询落地页
 - `education.html`：未来教育落地页

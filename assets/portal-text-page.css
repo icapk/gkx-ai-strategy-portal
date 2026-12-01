@@ -1,0 +1,88 @@
+:root {
+  color-scheme: light;
+  color: #242c35;
+  background: #fff;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1.85;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1.25rem, 5vw, 3rem) 4rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: #1355a5;
+  text-underline-offset: .2em;
+}
+
+.back,
+.related,
+.updated {
+  font-size: .9375rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 2rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.45;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 2rem;
+}
+
+h2 {
+  margin: 2rem 0 .75rem;
+  font-size: 1.375rem;
+}
+
+h3 {
+  margin: 1.5rem 0 .5rem;
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 .875rem;
+}
+
+.updated {
+  color: #536171;
+  margin-bottom: 1.5rem;
+}
+
+dl {
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  gap: .5rem;
+  margin: .625rem 0;
+}
+
+dt {
+  flex: none;
+}
+
+dd {
+  margin: 0;
+}
+
+.related {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}

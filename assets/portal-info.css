@@ -119,57 +119,12 @@
   margin-bottom: 0;
 }
 
-.portal-info-article .portal-info-updated {
-  margin: -10px 0 24px;
-  color: var(--info-muted);
-  font-size: .8125rem;
-}
-
 .portal-info-article a {
   color: var(--info-blue);
 }
 
 .portal-info-article strong {
   color: var(--info-heading);
-}
-
-.portal-info-contact {
-  display: grid;
-  align-self: start;
-  gap: 14px;
-  margin: 0;
-  border-radius: 12px;
-  padding: 16px 18px;
-  background: var(--info-surface);
-}
-
-.portal-info-contact div {
-  display: grid;
-  gap: 2px;
-}
-
-.portal-info-contact dt {
-  color: var(--info-muted);
-  font-size: .8125rem;
-}
-
-.portal-info-contact dd {
-  margin: 0;
-}
-
-.portal-info-map {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: 12px;
-}
-
-.portal-info-map img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border: 1px solid var(--info-line);
-  border-radius: inherit;
 }
 
 .portal-info-jump {
@@ -386,25 +341,9 @@
   text-align: center;
 }
 
-.portal-info-article[data-portal-info-page="contact"] {
-  display: grid;
-  align-items: start;
-  gap: 20px;
-}
-
-.portal-info-article[data-portal-info-page="contact"] h1 {
-  grid-column: 1 / -1;
-  margin-bottom: 0;
-}
-
 @media (min-width: 960px) {
   .portal-info-faq-index ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .portal-info-article[data-portal-info-page="contact"] {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    column-gap: 24px;
   }
 }
 
