@@ -146,44 +146,6 @@
       margin-left: 12px;
     }
 
-    .legacy-portal-link {
-      display: inline-flex;
-      height: 32px;
-      flex: 0 0 auto;
-      align-items: center;
-      margin-right: 4px;
-      padding: 0 8px;
-      border-radius: 4px;
-      color: #4e5969;
-      font-size: 14px;
-      line-height: 20px;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-
-    .legacy-portal-link:hover,
-    .legacy-portal-link:focus-visible {
-      color: #165dff;
-      background: rgba(11, 94, 184, .08);
-    }
-
-    .legacy-portal-link:focus-visible {
-      outline: 2px solid #165dff;
-    }
-
-    @media (max-width: 390px) {
-      #siteHeader .brand-lockup {
-        min-width: 0;
-      }
-
-      #siteHeader .brand-home::after {
-        font-size: 14px;
-        line-height: 18px;
-        white-space: normal;
-        text-wrap: balance;
-      }
-    }
-
     .utility-nav {
       display: flex;
       height: 100%;
@@ -3724,7 +3686,7 @@
   <link rel="stylesheet" href="assets/portal-header.css?v=20261101-recommendations-release">
   <link rel="stylesheet" href="assets/portal-navigation-scroll.css?v=20261110-3">
   <script defer src="assets/portal-navigation-scroll.js?v=20261110-2"></script>
-  <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261101-1">
+  <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261201-legacy">
 </head>
 <body data-portal-scene="search">
   <header class="site-header" id="siteHeader">
@@ -3740,7 +3702,6 @@
       </nav>
 
       <div class="header-actions">
-        <a class="legacy-portal-link" href="https://itic-sci.com/">回到旧版</a>
         <nav class="utility-nav" id="utilityNav" aria-label="快捷导航"></nav>
 
         <button class="arco-btn arco-btn-text utility-trigger ticket-service-button" id="ticketServiceButton" type="button" aria-label="打开待办中心" aria-controls="portalTicketService" aria-expanded="false">
@@ -3853,6 +3814,7 @@
   <main class="site-main" id="mainContent">
     <div class="home-content" id="homeContent">
       <div class="mg-portal" id="mastergoV2Home">
+        <a class="legacy-portal-link" href="https://itic-sci.com/">回到旧版</a>
         <section class="mg-hero" aria-labelledby="mgHeroTitle" data-node-id="1202:284">
           <div class="mg-shell mg-hero-inner">
             <header class="mg-section-heading mg-hero-heading">
