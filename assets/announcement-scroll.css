@@ -16,6 +16,10 @@ portal-announcement-text[data-overflow] > span {
   animation: portal-announcement-scroll var(--announcement-duration) linear infinite;
 }
 
+portal-announcement-strip[rotating] portal-announcement-text[data-overflow] > span {
+  animation-duration: min(var(--announcement-duration), 10s);
+}
+
 portal-announcement-text:hover > span,
 portal-announcement-strip:has(.announcement-strip-link:focus-visible) portal-announcement-text > span {
   animation-play-state: paused;

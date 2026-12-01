@@ -352,6 +352,16 @@ const initialAnnouncementRows: Announcement[] = [
     status: "已下线",
     updatedAt: "2026-08-16 09:00",
   },
+  {
+    id: "ANN-202608-005",
+    content: "门户常见问题已整理，可查看使用说明。",
+    linkType: "站内链接",
+    linkUrl: "index.html?page=faq",
+    publishAt: "2026-08-15 09:00",
+    offlineAt: "",
+    status: "已发布",
+    updatedAt: "2026-08-15 09:00",
+  },
 ];
 
 const ANNOUNCEMENT_STORAGE_KEY = "gkx-portal-announcements-v1";
@@ -406,39 +416,20 @@ function announcementDateToStorage(value: string) {
 function reconcileAnnouncementRows(rows: Announcement[]) {
   const now = Date.now();
   const nowText = formatAnnouncementDate();
-  let nextRows = rows.map((row) => {
-    const expiresAt = row.offlineAt ? new Date(row.offlineAt.replace(" ", "T")).getTime() : Number.POSITIVE_INFINITY;
-    if (["已发布", "待发布"].includes(row.status) && expiresAt <= now) {
+  let changed = false;
+  const nextRows = rows.map((row) => {
+    if (row.status !== "待发布" && row.status !== "已发布") return row;
+    if (row.offlineAt && Date.parse(toDateTimeInput(row.offlineAt)) <= now) {
+      changed = true;
       return { ...row, status: "已下线" as const, updatedAt: nowText };
+    }
+    if (row.status === "待发布" && Date.parse(toDateTimeInput(row.publishAt)) <= now) {
+      changed = true;
+      return { ...row, status: "已发布" as const, updatedAt: nowText };
     }
     return row;
   });
-
-  const dueRows = nextRows
-    .filter((row) => row.status === "待发布" && new Date(row.publishAt.replace(" ", "T")).getTime() <= now)
-    .sort((a, b) => b.publishAt.localeCompare(a.publishAt));
-
-  if (dueRows.length) {
-    const activeId = dueRows[0].id;
-    nextRows = nextRows.map((row) => {
-      if (row.id === activeId) return { ...row, status: "已发布" as const, updatedAt: nowText };
-      if (row.status === "已发布" || (row.status === "待发布" && dueRows.some((due) => due.id === row.id))) {
-        return { ...row, status: "已下线" as const, offlineAt: row.offlineAt || nowText, updatedAt: nowText };
-      }
-      return row;
-    });
-  }
-
-  const publishedRows = nextRows
-    .filter((row) => row.status === "已发布")
-    .sort((a, b) => b.publishAt.localeCompare(a.publishAt));
-  if (publishedRows.length > 1) {
-    const activeId = publishedRows[0].id;
-    nextRows = nextRows.map((row) => row.status === "已发布" && row.id !== activeId
-      ? { ...row, status: "已下线" as const, offlineAt: row.offlineAt || nowText, updatedAt: nowText }
-      : row);
-  }
-  return nextRows;
+  return changed ? nextRows : rows;
 }
 
 function readAnnouncementRows() {
@@ -2241,12 +2232,10 @@ function AnnouncementStrip({ announcement, emptyText }: { announcement?: Announc
 
 function AnnouncementEditorModal({
   announcement,
-  hasAnotherPublished,
   close,
   onSave,
 }: {
   announcement: Announcement | null;
-  hasAnotherPublished: boolean;
   close: () => void;
   onSave: (values: AnnouncementEditorValues, status: "草稿" | "待发布" | "已发布") => void;
 }) {
@@ -2282,13 +2271,13 @@ function AnnouncementEditorModal({
         <ModalHeader title={announcement ? "编辑公告" : "新建公告"} close={close} />
         <form className="modal-form" onSubmit={(event) => { event.preventDefault(); if (canPublish) onSave(previewValues, publishStatus); }}>
           <div className="modal-form-body">
-            {(isPublished || (publishMode === "立即发布" && hasAnotherPublished)) && (
-              <ModalAlert tone="warning" title={isPublished ? "将同步更新首页公告" : "将替换当前首页公告"}>
-                {isPublished ? "保存后，修改内容会立即同步到门户首页。" : "发布成功后，当前正在展示的公告将自动下线并保留在历史记录中。"}
+            {isPublished && (
+              <ModalAlert tone="warning" title="将同步更新首页公告">
+                保存后，修改内容会立即同步到门户首页。
               </ModalAlert>
             )}
             {publishMode === "定时发布" && (
-              <ModalAlert>到达设定时间前，当前已发布公告仍会继续展示。</ModalAlert>
+              <ModalAlert>到达设定时间后，此公告将在首页展示。</ModalAlert>
             )}
             <div className="announcement-content-field">
               <FormField label="公告内容" required><textarea autoFocus maxLength={60} placeholder="请输入首页公告内容" value={content} onChange={(event) => setContent(event.target.value)} /></FormField>
@@ -2371,7 +2360,11 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
   const [statusFilter, setStatusFilter] = useState("全部");
   const [announcementFilters, setAnnouncementFilters] = useState({ content: "", status: "全部" });
   const [editorAnnouncement, setEditorAnnouncement] = useState<Announcement | null | undefined>(undefined);
-  const [previewAnnouncement, setPreviewAnnouncement] = useState<Announcement | null>(null);
+  const [previewAnnouncementId, setPreviewAnnouncementId] = useState<string | null>(null);
+  const [liveAnnouncementId, setLiveAnnouncementId] = useState<string | null>(null);
+  const readLiveAnnouncement = useCallback((strip: (HTMLElement & { currentId?: string }) | null) => {
+    if (strip) setLiveAnnouncementId(strip.currentId ?? null);
+  }, []);
   useEffect(() => {
     writeAnnouncementRows(announcements);
   }, [announcements]);
@@ -2379,19 +2372,44 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
     const syncFromStorage = (event: StorageEvent) => {
       if (event.key === ANNOUNCEMENT_STORAGE_KEY) setAnnouncements(readAnnouncementRows());
     };
-    const reconcileTimer = window.setInterval(() => {
-      setAnnouncements((rows) => {
-        const nextRows = reconcileAnnouncementRows(rows);
-        return JSON.stringify(nextRows) === JSON.stringify(rows) ? rows : nextRows;
-      });
-    }, 30000);
+    const refreshStatus = () => setAnnouncements(reconcileAnnouncementRows);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refreshStatus();
+    };
     window.addEventListener("storage", syncFromStorage);
+    window.addEventListener("pageshow", refreshStatus);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearInterval(reconcileTimer);
       window.removeEventListener("storage", syncFromStorage);
+      window.removeEventListener("pageshow", refreshStatus);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, []);
-  const publishedAnnouncement = announcements.find((announcement) => announcement.status === "已发布");
+  useEffect(() => {
+    let nextChange = Infinity;
+    for (const row of announcements) {
+      if (row.status !== "待发布" && row.status !== "已发布") continue;
+      const publishTime = row.status === "待发布" ? Date.parse(toDateTimeInput(row.publishAt)) : NaN;
+      const offlineTime = Date.parse(toDateTimeInput(row.offlineAt));
+      if (Number.isFinite(publishTime)) nextChange = Math.min(nextChange, publishTime);
+      if (Number.isFinite(offlineTime)) nextChange = Math.min(nextChange, offlineTime);
+    }
+    if (!Number.isFinite(nextChange)) return;
+    let timer: number;
+    const refreshWhenDue = () => {
+      const remaining = nextChange - Date.now();
+      if (remaining <= 0) setAnnouncements(reconcileAnnouncementRows);
+      else timer = window.setTimeout(refreshWhenDue, Math.min(remaining, 2_147_483_647));
+    };
+    refreshWhenDue();
+    return () => window.clearTimeout(timer);
+  }, [announcements]);
+  const publishedAnnouncements = useMemo(() => announcements
+    .filter((row) => row.status === "已发布" && row.content.trim())
+    .sort((a, b) => b.publishAt.localeCompare(a.publishAt) || a.id.localeCompare(b.id))
+    .map((row) => ({ id: row.id, content: row.content.trim(), href: announcementPreviewHref(row) })), [announcements]);
+  const previewAnnouncement = announcements.find((row) => row.id === previewAnnouncementId);
+  const liveAnnouncement = announcements.find((row) => row.id === liveAnnouncementId);
   const statusOrder: Record<AnnouncementStatus, number> = { 已发布: 0, 待发布: 1, 草稿: 2, 已下线: 3 };
   const filteredAnnouncements = useMemo(() => announcements
     .filter((announcement) => !announcementFilters.content.trim() || announcement.content.includes(announcementFilters.content.trim()))
@@ -2423,11 +2441,13 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
       updatedAt: now,
     };
     setAnnouncements((list) => {
-      const withCurrentDownlined = status === "已发布"
-        ? list.map((item) => item.status === "已发布" && item.id !== id ? { ...item, status: "已下线" as const, offlineAt: now, updatedAt: now } : item)
-        : list;
-      const exists = withCurrentDownlined.some((item) => item.id === id);
-      return exists ? withCurrentDownlined.map((item) => item.id === id ? nextRecord : item) : [nextRecord, ...withCurrentDownlined];
+      if (isPublishedRevision) {
+        const history = list.map((item) => item.id === existing.id
+          ? { ...item, status: "已下线" as const, offlineAt: now, updatedAt: now }
+          : item);
+        return [nextRecord, ...history];
+      }
+      return existing ? list.map((item) => item.id === id ? nextRecord : item) : [nextRecord, ...list];
     });
     setEditorAnnouncement(undefined);
     if (status === "草稿") notify("草稿保存成功");
@@ -2442,7 +2462,6 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
         const futureOfflineAt = announcement.offlineAt && new Date(announcement.offlineAt.replace(" ", "T")).getTime() > Date.now() ? announcement.offlineAt : "";
         return { ...announcement, status: "已发布" as const, publishAt: now, offlineAt: futureOfflineAt, updatedAt: now };
       }
-      if (announcement.status === "已发布") return { ...announcement, status: "已下线" as const, offlineAt: now, updatedAt: now };
       return announcement;
     }));
     notify("发布成功，首页公告已同步更新");
@@ -2464,11 +2483,25 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
     <section className="card page-card announcement-management-page">
       <section className="announcement-live-panel" aria-labelledby="current-announcement-title">
         <div className="announcement-live-heading">
-          <div><strong id="current-announcement-title">当前首页公告</strong><span>门户首页导航下方仅展示一条已发布公告 · 当前在线原型数据保存在本浏览器</span></div>
-          {publishedAnnouncement ? <StatusTag value="已发布" tone="success" /> : <StatusTag value="未发布" tone="neutral" />}
+          <div><strong id="current-announcement-title">当前首页公告</strong><span>多条公告按发布时间从新到旧轮播，每条 10 秒 · 当前在线原型数据保存在本浏览器</span></div>
+          {publishedAnnouncements.length ? <StatusTag value={`已发布 ${publishedAnnouncements.length} 条`} tone="success" /> : <StatusTag value="未发布" tone="neutral" />}
         </div>
-        <AnnouncementStrip announcement={publishedAnnouncement} />
-        {publishedAnnouncement && <div className="announcement-live-meta"><span>发布时间 {publishedAnnouncement.publishAt}</span><span>{publishedAnnouncement.offlineAt ? `计划下线 ${publishedAnnouncement.offlineAt}` : "不自动下线"}</span></div>}
+        {createElement("portal-announcement-strip", {
+          className: "announcement-strip-preview",
+          ref: readLiveAnnouncement,
+          "onannouncement-change": (event: CustomEvent<string | null>) => setLiveAnnouncementId(event.detail),
+          announcements: publishedAnnouncements,
+          preview: "",
+          empty: publishedAnnouncements.length ? undefined : "",
+          content: publishedAnnouncements.length ? undefined : "当前暂无正在展示的公告",
+          "aria-label": "首页公告展示预览",
+        })}
+        {liveAnnouncement && (
+          <div className="announcement-live-meta">
+            <span>发布时间 {liveAnnouncement.publishAt || "—"}</span>
+            <span>{liveAnnouncement.offlineAt ? `计划下线 ${liveAnnouncement.offlineAt}` : "不自动下线"}</span>
+          </div>
+        )}
       </section>
       <div className="list-toolbar announcement-list-toolbar">
         <div className="list-toolbar-actions"><Button variant="primary" onClick={() => setEditorAnnouncement(null)}>新建公告</Button></div>
@@ -2507,7 +2540,7 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
               actions={["预览", "编辑", status === "待发布" ? "取消定时" : status === "已发布" ? "下线" : "发布", status !== "已发布" && status !== "待发布" && "删除"]}
               onAction={(action) => {
                 if (!announcement) return;
-                if (action === "预览") setPreviewAnnouncement(announcement);
+                if (action === "预览") setPreviewAnnouncementId(id);
                 if (action === "编辑") setEditorAnnouncement(announcement);
                 if (action === "发布") publishNow(id);
                 if (action === "下线") updateStatus(id, "已下线");
@@ -2529,12 +2562,11 @@ function AnnouncementManagement({ openModal, notify }: { openModal: OpenModal; n
       {editorAnnouncement !== undefined && (
         <AnnouncementEditorModal
           announcement={editorAnnouncement}
-          hasAnotherPublished={Boolean(publishedAnnouncement && publishedAnnouncement.id !== editorAnnouncement?.id)}
           close={() => setEditorAnnouncement(undefined)}
           onSave={persistAnnouncement}
         />
       )}
-      {previewAnnouncement && <AnnouncementPreviewModal announcement={previewAnnouncement} close={() => setPreviewAnnouncement(null)} />}
+      {previewAnnouncement && <AnnouncementPreviewModal announcement={previewAnnouncement} close={() => setPreviewAnnouncementId(null)} />}
     </section>
   );
 }

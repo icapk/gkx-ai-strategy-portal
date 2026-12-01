@@ -2927,7 +2927,7 @@
     }
   </style>
   <link rel="stylesheet" href="home-additions.css">
-  <link rel="stylesheet" href="assets/announcement-scroll.css?v=details-only">
+  <link rel="stylesheet" href="assets/announcement-scroll.css?v=rotation-10s">
   <link rel="stylesheet" href="portal-extras.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="mastergo-v2.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="home-section-fidelity.css?v=20261014-1">
@@ -3753,7 +3753,7 @@
   </header>
 
   <aside class="announcement-bar" id="announcementBar" aria-label="平台公告">
-    <portal-announcement-strip id="homeAnnouncementStrip" content="门户服务持续优化中，欢迎体验智能科研、智能阅读与综合科技服务。"></portal-announcement-strip>
+    <portal-announcement-strip id="homeAnnouncementStrip"></portal-announcement-strip>
   </aside>
 
   <div class="mobile-backdrop" id="mobileBackdrop" hidden></div>
@@ -5491,7 +5491,7 @@
     </section>
   </main>
 
-  <script src="assets/announcement-scroll.js?v=details-only"></script>
+  <script src="assets/announcement-scroll.js?v=rotation-10s"></script>
   <script src="search-recommend-remediation-fixtures.js?v=20261102-domain-37"></script>
   <script src="portal-search-recommend-adapter.js?v=20261104-thinktank-access"></script>
   <script src="thinktank-prototype-access.js?v=20261104"></script>
@@ -6042,18 +6042,14 @@
       let activeDocumentMatchIndex = 0;
       let activeDocumentTrigger = null;
       const ANNOUNCEMENT_STORAGE_KEY = "gkx-portal-announcements-v1";
-      const DEFAULT_HOME_ANNOUNCEMENT = {
-        id: "announcement-home-default",
-        content: "门户服务持续优化中，欢迎体验智能科研、智能阅读与综合科技服务。",
-        linkMode: "none",
-        link: "",
-        publishAt: "2026-08-17T09:00",
-        autoOffline: false,
-        offlineAt: "",
-        status: "published"
-      };
-      let activeAnnouncement = DEFAULT_HOME_ANNOUNCEMENT;
-      let announcementDismissed = false;
+      const DISMISSED_ANNOUNCEMENTS_KEY = "gkx-announcement-closed";
+      const defaultAnnouncements = [
+        { id: "ANN-202608-001", content: "门户服务持续优化中，欢迎体验智能科研、智能阅读与综合科技服务。", status: "published", publishAt: "2026-08-16T09:00" },
+        { id: "ANN-202608-005", content: "门户常见问题已整理，可查看使用说明。", status: "published", publishAt: "2026-08-15T09:00", linkMode: "internal", link: "index.html?page=faq" }
+      ];
+      const dismissedAnnouncements = readDismissedAnnouncements();
+      let hasVisibleAnnouncements = false;
+      let announcementChangeTimer;
       let ticketServiceReturnFocus = null;
       let ticketServiceCloseTimer = null;
       const MESSAGE_PAGE_SIZE = 10;
@@ -6068,57 +6064,69 @@
       const SEARCH_PAGE_SIZE = 15;
       const reduceCarouselMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      function readActivePortalAnnouncement() {
-        let stored = null;
-        let hasStoredData = false;
+      function readDismissedAnnouncements() {
+        const ids = new Set();
         try {
-          const raw = localStorage.getItem(ANNOUNCEMENT_STORAGE_KEY);
-          hasStoredData = raw !== null;
-          stored = raw ? JSON.parse(raw) : null;
-        } catch (error) {
-          stored = null;
-        }
+          const raw = sessionStorage.getItem(DISMISSED_ANNOUNCEMENTS_KEY);
+          if (raw) {
+            // Earlier versions stored one ID or "1" for the original default notice.
+            const saved = raw.startsWith("[") ? JSON.parse(raw) : [raw];
+            for (const id of saved) {
+              ids.add(id === "1" || id === "announcement-home-default" ? "ANN-202608-001" : id);
+            }
+          }
+        } catch { /* Keep the tab usable when browser storage is unavailable. */ }
+        return ids;
+      }
 
-        if (!hasStoredData || !Array.isArray(stored)) return DEFAULT_HOME_ANNOUNCEMENT;
-
-        const now = Date.now();
-        return stored
-          .filter((record) => record && typeof record.content === "string" && record.content.trim())
-          .filter((record) => record.status === "published" || (record.status === "scheduled" && new Date(record.publishAt).getTime() <= now))
-          .filter((record) => !record.autoOffline || !record.offlineAt || new Date(record.offlineAt).getTime() > now)
-          .sort((a, b) => new Date(b.publishAt || 0).getTime() - new Date(a.publishAt || 0).getTime())[0] || null;
+      function readPortalAnnouncements() {
+        try {
+          const records = JSON.parse(localStorage.getItem(ANNOUNCEMENT_STORAGE_KEY));
+          if (Array.isArray(records)) return records;
+        } catch { /* Use the prototype defaults when the saved data cannot be read. */ }
+        return defaultAnnouncements;
       }
 
       function setAnnouncementVisibility(open) {
+        announcementStrip.toggleAttribute("inactive", !open || document.hidden);
         if (window.PortalSearchMotion) window.PortalSearchMotion.announcementState(announcementBar, open);
         else announcementBar.hidden = !open;
       }
 
       function applyPortalAnnouncement() {
-        activeAnnouncement = readActivePortalAnnouncement();
-        let dismissedAnnouncementId = "";
-        try { dismissedAnnouncementId = sessionStorage.getItem("gkx-announcement-closed") || ""; } catch (error) { /* keep visible */ }
-        announcementDismissed = Boolean(activeAnnouncement) && (
-          dismissedAnnouncementId === activeAnnouncement.id ||
-          (dismissedAnnouncementId === "1" && activeAnnouncement.id === DEFAULT_HOME_ANNOUNCEMENT.id)
-        );
-
-        if (!activeAnnouncement) {
-          setAnnouncementVisibility(false);
-          return;
+        const now = Date.now();
+        const active = [];
+        let nextChange = Infinity;
+        for (const record of readPortalAnnouncements()) {
+          if (typeof record?.id !== "string" || typeof record.content !== "string" || !record.content.trim() || dismissedAnnouncements.has(record.id)) continue;
+          if (record.status !== "published" && record.status !== "scheduled") continue;
+          const start = Date.parse(record.publishAt);
+          const end = record.autoOffline && record.offlineAt ? Date.parse(record.offlineAt) : Infinity;
+          if (end <= now) continue;
+          if (record.status === "scheduled" && !(start <= now)) {
+            if (start > now && start < end) nextChange = Math.min(nextChange, start);
+            continue;
+          }
+          if (end > now) nextChange = Math.min(nextChange, end);
+          const link = String(record.link || "").trim();
+          let href;
+          if (link) {
+            try {
+              const url = new URL(link, document.baseURI);
+              const internal = record.linkMode === "internal" && !/^[a-z][a-z\d+.-]*:/i.test(link) && !link.startsWith("//") && url.origin === location.origin;
+              if (internal || (record.linkMode === "external" && /^https:\/\//i.test(link))) href = url.href;
+            } catch { /* An invalid link leaves the announcement readable. */ }
+          }
+          active.push({ id: record.id, content: record.content.trim(), href, publishTime: start || 0 });
         }
-
-        announcementStrip.setAttribute("content", activeAnnouncement.content.trim());
-        const link = String(activeAnnouncement.link || "").trim();
-        const isInternalLink = activeAnnouncement.linkMode === "internal" && link && !/^[a-z][a-z\d+.-]*:/i.test(link) && !link.startsWith("//");
-        const isExternalLink = activeAnnouncement.linkMode === "external" && /^https:\/\//i.test(link);
-        if (isInternalLink || isExternalLink) {
-          announcementStrip.setAttribute("href", link);
-        } else {
-          announcementStrip.removeAttribute("href");
+        active.sort((a, b) => b.publishTime - a.publishTime || a.id.localeCompare(b.id));
+        announcementStrip.announcements = active;
+        hasVisibleAnnouncements = active.length > 0;
+        setAnnouncementVisibility(hasVisibleAnnouncements && !homeContent.hidden);
+        clearTimeout(announcementChangeTimer);
+        if (Number.isFinite(nextChange)) {
+          announcementChangeTimer = setTimeout(applyPortalAnnouncement, Math.min(nextChange - now, 2147483647));
         }
-
-        setAnnouncementVisibility(!announcementDismissed && !homeContent.hidden);
       }
 
       try {
@@ -9021,7 +9029,7 @@
           if (isCurrent) entry.setAttribute("aria-current", "page");
           else entry.removeAttribute("aria-current");
         });
-        setAnnouncementVisibility(isHome && Boolean(activeAnnouncement) && !announcementDismissed);
+        setAnnouncementVisibility(isHome && hasVisibleAnnouncements);
         stopCarousel();
         if (name === "home") startCarousel();
         if (name === "iframe" && options.iframeUrl) {
@@ -10483,15 +10491,19 @@
           });
         });
       });
-      announcementStrip.addEventListener("announcement-dismiss", () => {
-        announcementDismissed = true;
-        setAnnouncementVisibility(false);
-        try { sessionStorage.setItem("gkx-announcement-closed", activeAnnouncement?.id || "1"); } catch (error) { /* storage may be unavailable */ }
-      });
-      window.addEventListener("storage", (event) => {
-        if (event.key !== ANNOUNCEMENT_STORAGE_KEY) return;
+      announcementStrip.addEventListener("announcement-dismiss", (event) => {
+        if (!event.detail) return;
+        dismissedAnnouncements.add(event.detail);
+        try {
+          sessionStorage.setItem(DISMISSED_ANNOUNCEMENTS_KEY, JSON.stringify([...dismissedAnnouncements]));
+        } catch { /* Keep the dismissal in memory for this page. */ }
         applyPortalAnnouncement();
       });
+      window.addEventListener("storage", (event) => {
+        if (event.key === ANNOUNCEMENT_STORAGE_KEY || event.key === null) applyPortalAnnouncement();
+      });
+      window.addEventListener("pageshow", applyPortalAnnouncement);
+      document.addEventListener("visibilitychange", applyPortalAnnouncement);
       initializeFeatureCarousel();
 
       function createEntryName(item) {

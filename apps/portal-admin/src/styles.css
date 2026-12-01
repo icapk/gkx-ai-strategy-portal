@@ -8615,7 +8615,7 @@ tbody tr:hover {
   }
 }
 
-/* 公告管理：围绕首页单条公告形成发布、预览、定时与下线闭环。 */
+/* 公告管理 */
 .announcement-live-panel {
   margin-bottom: 16px;
   padding: 16px;
