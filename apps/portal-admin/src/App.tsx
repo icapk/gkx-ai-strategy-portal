@@ -34,8 +34,10 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, createElement, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import "../../../assets/announcement-scroll.js";
+import "../../../assets/announcement-scroll.css";
 
 type PageKey =
   | "report-management"
@@ -2195,15 +2197,46 @@ function fromDateTimeInput(value: string) {
   return value ? value.replace("T", " ") : "";
 }
 
+function portalHomeUrl() {
+  if (window.parent !== window) {
+    try {
+      const parentDocument = window.parent.document;
+      if (parentDocument.getElementById("announcementBar")) return new URL(parentDocument.baseURI);
+    } catch {
+      // A cross-origin embed cannot expose its parent document.
+    }
+  }
+  const current = new URL(document.baseURI);
+  const adminPath = current.pathname.lastIndexOf("/apps/portal-admin/");
+  const portalPath = adminPath < 0 ? "" : current.pathname.slice(0, adminPath);
+  return new URL(portalPath + "/index.html", current);
+}
+
+function announcementPreviewHref(announcement?: AnnouncementEditorValues) {
+  if (!announcement || announcement.linkType === "无跳转") return undefined;
+  const link = announcement.linkUrl.trim();
+  try {
+    if (announcement.linkType === "外部链接") {
+      return /^https:\/\/[^/\\\s]/i.test(link) ? new URL(link).href : undefined;
+    }
+    if (!isValidInternalAnnouncementLink(link)) return undefined;
+    const home = portalHomeUrl();
+    const target = new URL(link, home);
+    return target.protocol === home.protocol && target.host === home.host ? target.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function AnnouncementStrip({ announcement, emptyText }: { announcement?: Announcement | AnnouncementEditorValues; emptyText?: string }) {
-  const hasLink = Boolean(announcement && announcement.linkType !== "无跳转" && announcement.linkUrl);
-  return (
-    <div className={`announcement-strip-preview ${announcement ? "" : "is-empty"}`} aria-label="首页公告展示预览">
-      <span className="announcement-strip-label">公告</span>
-      <span className="announcement-strip-copy">{announcement?.content || emptyText || "当前暂无正在展示的公告"}</span>
-      {hasLink && <span className="announcement-strip-link">查看详情 <ChevronRight size={14} aria-hidden="true" /></span>}
-    </div>
-  );
+  return createElement("portal-announcement-strip", {
+    className: "announcement-strip-preview",
+    content: announcement?.content || emptyText || "当前暂无正在展示的公告",
+    href: announcementPreviewHref(announcement),
+    preview: "",
+    empty: announcement ? undefined : "",
+    "aria-label": "首页公告展示预览",
+  });
 }
 
 function AnnouncementEditorModal({
@@ -2246,7 +2279,7 @@ function AnnouncementEditorModal({
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div className="modal form-modal announcement-editor-modal">
-        <ModalHeader title={announcement ? "编辑公告" : "新建公告"} subtitle="公告展示在门户首页导航下方，同一时刻仅展示一条。" close={close} />
+        <ModalHeader title={announcement ? "编辑公告" : "新建公告"} close={close} />
         <form className="modal-form" onSubmit={(event) => { event.preventDefault(); if (canPublish) onSave(previewValues, publishStatus); }}>
           <div className="modal-form-body">
             {(isPublished || (publishMode === "立即发布" && hasAnotherPublished)) && (
@@ -2261,7 +2294,6 @@ function AnnouncementEditorModal({
               <FormField label="公告内容" required><textarea autoFocus maxLength={60} placeholder="请输入首页公告内容" value={content} onChange={(event) => setContent(event.target.value)} /></FormField>
               <span className="announcement-character-count">{Array.from(content).length}/60</span>
             </div>
-            <FormField label="展示位置"><input disabled value="首页导航下方公告栏" /></FormField>
             <div className="form-row">
               <FormField label="跳转方式" required><FormSelect options={["无跳转", "站内链接", "外部链接"]} value={linkType} onChange={(value) => { setLinkType(value as AnnouncementLinkType); if (value === "无跳转") setLinkUrl(""); }} /></FormField>
               <FormField label="发布方式" required><FormSelect options={["立即发布", "定时发布"]} value={publishMode} disabled={isPublished} onChange={(value) => setPublishMode(value as "立即发布" | "定时发布")} /></FormField>
@@ -2311,7 +2343,7 @@ function AnnouncementPreviewModal({ announcement, close }: { announcement: Annou
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div className="modal form-modal announcement-preview-modal">
-        <ModalHeader title="公告预览" subtitle="模拟门户首页导航下方的实际展示位置。" close={close} />
+        <ModalHeader title="公告预览" close={close} />
         <div className="modal-form">
           <div className="modal-form-body">
             <div className="announcement-home-preview">
@@ -2319,7 +2351,6 @@ function AnnouncementPreviewModal({ announcement, close }: { announcement: Annou
               <AnnouncementStrip announcement={announcement} />
             </div>
             <dl className="announcement-preview-meta">
-              <div><dt>展示位置</dt><dd>首页导航下方公告栏</dd></div>
               <div><dt>当前状态</dt><dd><StatusTag value={announcement.status} tone={announcementStatusTones[announcement.status]} /></dd></div>
               <div><dt>跳转方式</dt><dd>{announcement.linkType}{announcement.linkUrl ? ` · ${announcement.linkUrl}` : ""}</dd></div>
               <div><dt>发布时间</dt><dd>{announcement.publishAt || "—"}</dd></div>

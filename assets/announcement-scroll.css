@@ -1,0 +1,139 @@
+portal-announcement-text {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 40em;
+  overflow: hidden;
+  text-align: start;
+}
+
+portal-announcement-text > span {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+}
+
+portal-announcement-text[data-overflow] > span {
+  animation: portal-announcement-scroll var(--announcement-duration) linear infinite;
+}
+
+portal-announcement-text:hover > span,
+a:focus-visible portal-announcement-text > span {
+  animation-play-state: paused;
+}
+
+@keyframes portal-announcement-scroll {
+  0%, 12% { transform: translateX(0); }
+  88%, 100% { transform: translateX(var(--announcement-end)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  portal-announcement-text > span {
+    width: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  portal-announcement-text[data-overflow] > span {
+    animation: none;
+  }
+}
+
+portal-announcement-strip {
+  --announcement-blue: #165dff;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 36px;
+  border: 1px solid #d9e8fb;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f2f7ff, #eef7ff 52%, #f5f9ff);
+  color: #43536a;
+  font: 400 13px/20px "PingFang SC", "PingFang HK", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  text-align: center;
+}
+
+portal-announcement-strip .announcement-strip-label {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--announcement-blue);
+  color: #fff;
+  font-size: 12px;
+}
+
+portal-announcement-strip .announcement-strip-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+portal-announcement-strip .announcement-strip-detail[href]:is(:hover, :focus-visible) {
+  color: var(--announcement-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+portal-announcement-strip .announcement-strip-link {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  color: var(--announcement-blue);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+portal-announcement-strip .announcement-strip-detail:not([href]) .announcement-strip-link,
+portal-announcement-strip[empty] .announcement-strip-close,
+portal-announcement-strip:not([preview-closed]) .announcement-strip-restore,
+portal-announcement-strip[preview-closed] > :not(.announcement-strip-restore) {
+  display: none;
+}
+
+portal-announcement-strip button {
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+portal-announcement-strip .announcement-strip-close {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: #64748b;
+}
+
+portal-announcement-strip .announcement-strip-close:is(:hover, :focus-visible) {
+  background: #e1ebff;
+  color: var(--announcement-blue);
+}
+
+portal-announcement-strip .announcement-strip-restore {
+  color: var(--announcement-blue);
+}
+
+portal-announcement-strip[empty] {
+  color: #86909c;
+  background: #fff;
+  border-style: dashed;
+}

@@ -146,6 +146,44 @@
       margin-left: 12px;
     }
 
+    .legacy-portal-link {
+      display: inline-flex;
+      height: 32px;
+      flex: 0 0 auto;
+      align-items: center;
+      margin-right: 4px;
+      padding: 0 8px;
+      border-radius: 4px;
+      color: #4e5969;
+      font-size: 14px;
+      line-height: 20px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .legacy-portal-link:hover,
+    .legacy-portal-link:focus-visible {
+      color: #165dff;
+      background: rgba(11, 94, 184, .08);
+    }
+
+    .legacy-portal-link:focus-visible {
+      outline: 2px solid #165dff;
+    }
+
+    @media (max-width: 390px) {
+      #siteHeader .brand-lockup {
+        min-width: 0;
+      }
+
+      #siteHeader .brand-home::after {
+        font-size: 14px;
+        line-height: 18px;
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+
     .utility-nav {
       display: flex;
       height: 100%;
@@ -843,73 +881,7 @@
     .announcement-bar {
       position: relative;
       z-index: 900;
-      border: 0;
-      border-radius: 2px;
-      background: #e8f3ff;
     }
-
-    .announcement-inner {
-      display: flex;
-      width: 100%;
-      min-height: 40px;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin: 0 auto;
-      padding: 9px 16px;
-      color: #1d2129;
-      font-size: 14px;
-      line-height: 22px;
-      text-align: center;
-    }
-
-    .announcement-label {
-      flex: none;
-      border-radius: 4px;
-      padding: 2px 8px;
-      color: #ffffff;
-      background: #165dff;
-      font-size: 12px;
-      line-height: 20px;
-    }
-
-    .announcement-content {
-      min-width: 0;
-      overflow: hidden;
-      color: inherit;
-      text-decoration: none;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .announcement-content[href]:hover,
-    .announcement-content[href]:focus-visible {
-      color: var(--blue-strong);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      outline: none;
-    }
-
-    .announcement-close {
-      display: grid;
-      width: 20px;
-      height: 20px;
-      flex: 0 0 20px;
-      margin: -4px;
-      padding: 0;
-      place-items: center;
-      border-radius: 4px;
-      background: transparent;
-      cursor: pointer;
-    }
-
-    .announcement-close:hover,
-    .announcement-close:focus-visible {
-      background: rgba(22, 93, 255, 0.1);
-      outline: none;
-    }
-
-    .announcement-close img { display: block; width: 12px; height: 12px; }
 
     .mobile-nav {
       padding: 12px 16px 24px;
@@ -2591,16 +2563,6 @@
         min-height: calc(100vh - var(--header-height));
       }
 
-      .announcement-inner {
-        width: 100%;
-        padding: 9px 16px;
-        text-align: center;
-      }
-
-      .announcement-close {
-        right: auto;
-      }
-
       .search-results-page {
         padding-top: 42px;
       }
@@ -2722,14 +2684,6 @@
     }
 
     @media (max-width: 720px) {
-      .announcement-inner {
-        width: 100%;
-        min-height: 40px;
-        gap: 8px;
-        padding: 9px 12px;
-        font-size: 13px;
-      }
-
       .embedded-toolbar {
         padding: 0 12px;
       }
@@ -3011,6 +2965,7 @@
     }
   </style>
   <link rel="stylesheet" href="home-additions.css">
+  <link rel="stylesheet" href="assets/announcement-scroll.css">
   <link rel="stylesheet" href="portal-extras.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="mastergo-v2.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="home-section-fidelity.css?v=20261014-1">
@@ -3785,6 +3740,7 @@
       </nav>
 
       <div class="header-actions">
+        <a class="legacy-portal-link" href="https://itic-sci.com/">回到旧版</a>
         <nav class="utility-nav" id="utilityNav" aria-label="快捷导航"></nav>
 
         <button class="arco-btn arco-btn-text utility-trigger ticket-service-button" id="ticketServiceButton" type="button" aria-label="打开待办中心" aria-controls="portalTicketService" aria-expanded="false">
@@ -3836,11 +3792,7 @@
   </header>
 
   <aside class="announcement-bar" id="announcementBar" aria-label="平台公告">
-    <div class="announcement-inner">
-      <span class="announcement-label">公告</span>
-      <a class="announcement-content" id="announcementContent" aria-disabled="true">门户服务持续优化中，欢迎体验智能科研、智能阅读与综合科技服务。</a>
-      <button class="announcement-close" id="announcementClose" type="button" aria-label="关闭公告"><img src="assets/announcement-close-figma.svg" alt="" /></button>
-    </div>
+    <portal-announcement-strip id="homeAnnouncementStrip" content="门户服务持续优化中，欢迎体验智能科研、智能阅读与综合科技服务。"></portal-announcement-strip>
   </aside>
 
   <div class="mobile-backdrop" id="mobileBackdrop" hidden></div>
@@ -5577,6 +5529,7 @@
     </section>
   </main>
 
+  <script src="assets/announcement-scroll.js"></script>
   <script src="search-recommend-remediation-fixtures.js?v=20261102-domain-37"></script>
   <script src="portal-search-recommend-adapter.js?v=20261104-thinktank-access"></script>
   <script src="thinktank-prototype-access.js?v=20261104"></script>
@@ -5816,8 +5769,7 @@
       const embeddedSystem = document.getElementById("embeddedSystem");
       const embeddedTitle = document.getElementById("embeddedTitle");
       const announcementBar = document.getElementById("announcementBar");
-      const announcementClose = document.getElementById("announcementClose");
-      const announcementContent = document.getElementById("announcementContent");
+      const announcementStrip = document.getElementById("homeAnnouncementStrip");
       const homeContent = document.getElementById("homeContent");
       const brandHome = document.getElementById("brandHome");
       const mobileMenuButton = document.getElementById("mobileMenuButton");
@@ -6194,22 +6146,14 @@
           return;
         }
 
-        announcementContent.textContent = activeAnnouncement.content.trim();
-        announcementContent.removeAttribute("href");
-        announcementContent.removeAttribute("target");
-        announcementContent.removeAttribute("rel");
-        announcementContent.setAttribute("aria-disabled", "true");
-
+        announcementStrip.setAttribute("content", activeAnnouncement.content.trim());
         const link = String(activeAnnouncement.link || "").trim();
         const isInternalLink = activeAnnouncement.linkMode === "internal" && link && !/^[a-z][a-z\d+.-]*:/i.test(link) && !link.startsWith("//");
         const isExternalLink = activeAnnouncement.linkMode === "external" && /^https:\/\//i.test(link);
         if (isInternalLink || isExternalLink) {
-          announcementContent.href = link;
-          announcementContent.removeAttribute("aria-disabled");
-          if (isExternalLink) {
-            announcementContent.target = "_blank";
-            announcementContent.rel = "noopener noreferrer";
-          }
+          announcementStrip.setAttribute("href", link);
+        } else {
+          announcementStrip.removeAttribute("href");
         }
 
         setAnnouncementVisibility(!announcementDismissed && !homeContent.hidden);
@@ -10577,7 +10521,7 @@
           });
         });
       });
-      announcementClose.addEventListener("click", () => {
+      announcementStrip.addEventListener("announcement-dismiss", () => {
         announcementDismissed = true;
         setAnnouncementVisibility(false);
         try { sessionStorage.setItem("gkx-announcement-closed", activeAnnouncement?.id || "1"); } catch (error) { /* storage may be unavailable */ }
