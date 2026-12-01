@@ -1,7 +1,7 @@
 /*
- * IconToTop geometry: @arco-design/web-react 2.66.18.
+ * ArrowUp and ArrowBackUp geometry: Tabler Icons (https://tabler.io/icons).
  * MIT License
- * Copyright (c) 2021 Bytedance, Inc. and its affiliates.
+ * Copyright (c) 2020-2026 Paweł Kuna
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -40,7 +40,7 @@
     button.hidden = true;
     button.setAttribute('aria-label', '返回顶部');
     button.title = '返回顶部';
-    button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true" focusable="false"><path d="M43 7H5M24 20v23M24 13.96 30.453 21H17.546L24 13.96Zm.736-.804Z"/><path fill="currentColor" stroke="none" d="m24 14-6 7h12l-6-7Z"/></svg>';
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14m6-8l-6-6m-6 6l6-6"/></svg>';
     document.body.append(button);
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -71,6 +71,7 @@
 }
 
 .portal-info-article {
+  container: portal-info-content / inline-size;
   min-width: 0;
   border: 1px solid var(--info-line);
   border-radius: 16px;
@@ -109,8 +110,6 @@
 }
 
 .portal-info-article p {
-  max-inline-size: 75ch;
-  max-inline-size: 46ic;
   margin: 0 0 14px;
   text-wrap: pretty;
 }
@@ -202,12 +201,19 @@
 }
 
 .portal-info-service .portal-info-services {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
-  gap: 10px;
+  --info-service-columns: 2;
+  --info-service-gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--info-service-gap);
   margin: 18px 0 26px;
   padding: 0;
   list-style: none;
+}
+
+.portal-info-services > li {
+  flex: 1 1 calc((100% + var(--info-service-gap)) / var(--info-service-columns) - var(--info-service-gap));
+  min-inline-size: 0;
 }
 
 .portal-info-services li + li {
@@ -341,9 +347,25 @@
   text-align: center;
 }
 
-@media (min-width: 960px) {
+@container portal-info-content (min-width: 24rem) {
+  .portal-info-service .portal-info-services {
+    --info-service-columns: 3;
+  }
+}
+
+@container portal-info-content (min-width: 34rem) {
   .portal-info-faq-index ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-info-faq-index li:nth-last-child(1 of :not([hidden])):nth-child(odd of :not([hidden])) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container portal-info-content (min-width: 42rem) {
+  .portal-info-service .portal-info-services {
+    --info-service-columns: 5;
   }
 }
 

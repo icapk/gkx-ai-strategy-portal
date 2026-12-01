@@ -2942,16 +2942,16 @@
   <link rel="stylesheet" href="home-section-fidelity.css?v=20261014-1">
   <link rel="stylesheet" href="assets/header-tabs.css?v=20261012-alert">
   <link rel="stylesheet" href="assets/glass-tabs.css?v=20261011-unified-glass-2">
-  <link rel="stylesheet" href="home-hero-20261029.css?v=20261117-report-shortcut">
+  <link rel="stylesheet" href="home-hero-20261029.css?v=20261201-mobile-shortcuts">
   <link rel="stylesheet" href="home-content-20261031.css?v=20261031-home-spacing-1">
   <link rel="stylesheet" href="home-content-figma.css?v=20261101">
   <link rel="stylesheet" href="home-education-cards.css?v=20261101-7">
   <link rel="stylesheet" href="home-strategy-cards.css?v=20261102-1">
-  <link rel="stylesheet" href="home-loop-motion.css?v=20261101-3">
+  <link rel="stylesheet" href="home-loop-motion.css?v=20261201-single-play">
   <link rel="stylesheet" href="home-recommendation-cards.css?v=20261101-3">
   <link rel="stylesheet" href="home-visual-polish.css?v=20261101-2">
   <link rel="stylesheet" href="home-partners-polish.css?v=20261130-footer-navigation">
-  <link rel="stylesheet" href="assets/portal-info.css?v=20261201">
+  <link rel="stylesheet" href="assets/portal-info.css?v=20261201-content-width">
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
@@ -3695,7 +3695,7 @@
   <link rel="stylesheet" href="assets/portal-header.css?v=20261101-recommendations-release">
   <link rel="stylesheet" href="assets/portal-navigation-scroll.css?v=20261110-3">
   <script defer src="assets/portal-navigation-scroll.js?v=20261110-2"></script>
-  <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261201-legacy">
+  <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261201-legacy-hint">
 </head>
 <body data-portal-scene="search">
   <header class="site-header" id="siteHeader">
@@ -3823,7 +3823,25 @@
   <main class="site-main" id="mainContent">
     <div class="home-content" id="homeContent">
       <div class="mg-portal" id="mastergoV2Home">
-        <a class="legacy-portal-link" href="https://itic-sci.com/">回到旧版</a>
+        <div class="portal-home-legacy-corner">
+          <aside class="portal-home-legacy-hint" id="portalLegacyHint" aria-labelledby="portalLegacyHintTitle" hidden>
+            <div>
+              <h2 id="portalLegacyHintTitle">还不习惯新版？</h2>
+              <p>点击下方按钮，继续使用旧版门户。</p>
+            </div>
+            <button class="portal-home-legacy-hint-close" id="portalLegacyHintClose" type="button" aria-label="关闭旧版提示">
+              <img src="assets/announcement-close-figma.svg" width="12" height="12" alt="">
+            </button>
+          </aside>
+          <a class="portal-home-legacy-link" id="portalLegacyLink" href="https://itic-sci.com/" target="_blank" rel="noopener noreferrer" aria-label="回到旧版，在新标签页打开">
+            <span class="portal-home-legacy-label" aria-hidden="true">回到旧版</span>
+            <!-- Tabler Icons: arrow-back-up. MIT notice in assets/portal-back-to-top.js. -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="m9 14l-4-4l4-4"></path>
+              <path d="M5 10h11a4 4 0 1 1 0 8h-1"></path>
+            </svg>
+          </a>
+        </div>
         <section class="mg-hero" aria-labelledby="mgHeroTitle" data-node-id="1202:284">
           <div class="mg-shell mg-hero-inner">
             <header class="mg-section-heading mg-hero-heading">
@@ -5294,7 +5312,7 @@
   <script defer src="assets/vendor/gsap-3.15.0.min.js"></script>
   <script src="search-results-motion.js?v=20261031-motion-2"></script>
   <script src="home-content-20261031.js?v=20261031-portal-release-2"></script>
-  <script src="home-loop-motion.js?v=20261101-3"></script>
+  <script src="home-loop-motion.js?v=20261201-single-play"></script>
   <script src="assets/vendor/portal-arco-search.js?v=20261104-ai-original-presentation"></script>
   <script src="conference-seed.js?v=20261109-4"></script>
   <script src="conference-catalog.js?v=20261110-conference-sort"></script>
@@ -10165,6 +10183,23 @@
 
       brandHome.addEventListener("click", showHome);
       homeNavTab.addEventListener("click", showHome);
+      const legacyHint = document.getElementById("portalLegacyHint");
+      const legacyLink = document.getElementById("portalLegacyLink");
+      const legacyHintKey = "gkx-legacy-hint-dismissed-v1";
+      try { legacyHint.hidden = localStorage.getItem(legacyHintKey) === "1"; }
+      catch { legacyHint.hidden = false; }
+      function dismissLegacyHint(restoreFocus = false) {
+        legacyHint.hidden = true;
+        try { localStorage.setItem(legacyHintKey, "1"); } catch { /* storage can be unavailable */ }
+        if (restoreFocus) legacyLink.focus({ preventScroll: true });
+      }
+      document.getElementById("portalLegacyHintClose").addEventListener("click", () => dismissLegacyHint(true));
+      legacyHint.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        dismissLegacyHint(true);
+      });
+      legacyLink.addEventListener("click", () => dismissLegacyHint());
       document.querySelectorAll("[data-portal-landing]").forEach((link) => {
         link.addEventListener("click", (event) => {
           event.preventDefault();
@@ -10755,6 +10790,6 @@
     })();
   </script>
   <script src="personal-entry.js?v=20261031-entry-fix"></script>
-  <script defer src="assets/portal-back-to-top.js?v=20261101-1"></script>
+  <script defer src="assets/portal-back-to-top.js?v=20261201-corner-icons"></script>
 </body>
 </html>

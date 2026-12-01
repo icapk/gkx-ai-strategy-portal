@@ -815,8 +815,22 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
 }
 
 @media (max-width: 735px) {
-  .mg-hero .mg-search-card:has(.mg-search-intents:not([hidden])) {
-    height: 265px;
+  .mg-hero #mgFulltextShortcuts {
+    display: flex;
+    flex-wrap: nowrap;
+    margin: -4px;
+    padding: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 4px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .mg-hero #mgFulltextShortcuts > :is(button, a) {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
   }
 }
 
@@ -843,7 +857,8 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   }
 
   .mg-hero .mg-search-card:has(.mg-search-intents:not([hidden])) {
-    height: 274px;
+    height: 242px;
+    min-height: 242px;
   }
 
   .mg-hero .mg-hero-query-row {
@@ -855,12 +870,10 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
     max-height: 70px;
   }
 
-  .mg-hero .mg-search-intents {
+  .mg-hero #mgFulltextShortcuts {
     top: 146px;
-    right: auto;
+    right: 17px;
     left: 17px;
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
     gap: 8px;
   }
 
@@ -871,6 +884,10 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   .mg-hero .mg-search-actions {
     top: 224px;
     right: 17px;
+  }
+
+  .mg-hero .mg-search-card:has(.mg-search-intents:not([hidden])) .mg-search-actions {
+    top: 190px;
   }
 
   .mg-hero .mg-smart-recommendations {
@@ -902,7 +919,7 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
 }
 
 @media (max-width: 359px) {
-  .mg-hero .mg-search-intents {
+  .mg-hero #mgFulltextShortcuts {
     gap: 6px;
   }
 
