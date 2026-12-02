@@ -6247,9 +6247,13 @@
       const foreignPaperSource = window.Gkx1ForeignPapers;
       const foreignPapersAvailable = foreignPaperSource?.available === true && Array.isArray(foreignPaperSource.records);
       const foreignPapersById = new Map();
+      const foreignPaperDois = new Set();
       for (const row of foreignPapersAvailable ? foreignPaperSource.records : []) {
         const id = String(row?.id ?? "").trim();
         if (!id || foreignPapersById.has(id) || typeof row.title !== "string" || !row.title.trim()) continue;
+        const doi = String(row.doi || "").trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\/|^doi:\s*/, "");
+        if (doi && foreignPaperDois.has(doi)) continue;
+        if (doi) foreignPaperDois.add(doi);
         foreignPapersById.set(id, {
           id, title: row.title, type: "论文", paperChannel: "外文论文", author: row.author,
           venue: row.venue, source: row.source, doi: row.doi, accessible: row.accessible,
@@ -6267,7 +6271,10 @@
       }
 
       function matchesResultType(item, type) {
-        if (type === "全部") return true;
+        if (type === "全部") {
+          // Once the foreign-paper library is connected, aggregate its records without mixing in example papers.
+          return !usesPaperChannels() || !foreignPapersAvailable || item.type !== "论文" || item.paperChannel === "外文论文";
+        }
         if (!paperChannels.has(type)) return item.type === type;
         if (type === "外文论文" && foreignPapersAvailable) return item.paperChannel === type;
         // The four prototype tabs share the original paper records and card interactions.
@@ -8743,7 +8750,7 @@
           : `当前条件下没有${activeSearchType === "全部" ? "" : activeSearchType}结果`;
         portalSearchTypeTabs.querySelectorAll("[data-search-type]").forEach((tab) => {
           const type = tab.dataset.searchType;
-          const count = type === "全部" ? allTypeItems.length : allTypeItems.filter(item => matchesResultType(item, type)).length;
+          const count = allTypeItems.filter(item => matchesResultType(item, type)).length;
           tab.querySelector("[data-search-type-count]").textContent = String(count);
         });
         updateFilterCount();
