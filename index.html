@@ -3847,7 +3847,7 @@
           <div class="mg-shell mg-hero-inner">
             <header class="mg-section-heading mg-hero-heading">
               <h1 id="mgHeroTitle">科研知识智能搜索</h1>
-              <p>跨论文、专利、专家与科技报告，快速发现可信科研知识</p>
+              <p id="mgHeroSubtitle">跨论文、专利、专家与科技报告，快速发现可信科研知识</p>
             </header>
 
             <form class="mg-search-card" id="mgHeroSearchForm" role="search" data-search-mode="keyword" data-search-experience="classic" data-node-id="1202:329">
@@ -5503,6 +5503,10 @@
       const recommendationGrid = document.getElementById("recommendationGrid");
       const recommendationRefresh = document.getElementById("recommendationRefresh");
       const manageRecommendationProfile = document.getElementById("manageRecommendationProfile");
+      const mgHeroTitle = document.getElementById("mgHeroTitle");
+      const mgHeroSubtitle = document.getElementById("mgHeroSubtitle");
+      const defaultHeroTitle = mgHeroTitle.textContent;
+      const defaultHeroSubtitle = mgHeroSubtitle.textContent;
       const mgHeroSearchForm = document.getElementById("mgHeroSearchForm");
       const mgHeroSearchInput = document.getElementById("mgHeroSearchInput");
       const mgHeroIntentChip = document.getElementById("mgHeroIntentChip");
@@ -5948,6 +5952,8 @@
       const HERO_RECOMMENDATION_GROUPS = {
         simulation: {
           label: "练仿真",
+          heroTitle: "AI仿真实例",
+          heroSubtitle: "以虚拟实验打破边界，用智能交互深化知识理解",
           itemLabel: "仿真实例",
           landingType: "仿真",
           tabId: "mgRecommendationTabSimulation",
@@ -5984,6 +5990,8 @@
         },
         paper: {
           label: "搜论文",
+          heroTitle: "学术论文检索",
+          heroSubtitle: "以精准筛选穿透文献海洋，用深度研读提炼核心观点",
           itemLabel: "论文",
           landingType: "文献",
           tabId: "mgRecommendationTabPaper",
@@ -6017,6 +6025,8 @@
         },
         expert: {
           label: "找专家",
+          heroTitle: "行业专家对接",
+          heroSubtitle: "以精准匹配链接顶尖智慧，用深度交流破解实践难题",
           itemLabel: "专家",
           landingType: "人才",
           tabId: "mgRecommendationTabExpert",
@@ -6050,6 +6060,8 @@
         },
         strategy: {
           label: "看战略",
+          heroTitle: "战略趋势研判",
+          heroSubtitle: "以系统框架拆解商业逻辑，用动态视角把握发展机遇",
           itemLabel: "战略报告",
           landingType: "报告",
           tabId: "mgRecommendationTabStrategy",
@@ -7039,6 +7051,8 @@
       function renderHeroIntent() {
         const group = HERO_RECOMMENDATION_GROUPS[selectedHeroIntent];
         const visible = Boolean(group) && !mgFulltextShortcuts.hidden;
+        mgHeroTitle.textContent = visible ? group.heroTitle : defaultHeroTitle;
+        mgHeroSubtitle.textContent = visible ? group.heroSubtitle : defaultHeroSubtitle;
         mgHeroSearchForm.dataset.hasIntent = String(visible);
         mgHeroIntentChip.hidden = !visible;
         if (!visible) {
