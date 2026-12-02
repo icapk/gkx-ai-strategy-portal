@@ -3695,6 +3695,7 @@
   <link rel="stylesheet" href="assets/portal-header.css?v=20261101-recommendations-release">
   <link rel="stylesheet" href="assets/portal-navigation-scroll.css?v=20261110-3">
   <script defer src="assets/portal-navigation-scroll.js?v=20261110-2"></script>
+  <link rel="stylesheet" href="assets/literature-entry-guide.css?v=20261202">
   <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261201-legacy-hint">
 </head>
 <body data-portal-scene="search">
@@ -5303,6 +5304,21 @@
     </section>
   </main>
 
+  <div id="literatureEntryGuide" class="literature-guide" hidden>
+    <div class="literature-guide__shield" data-side="top" aria-hidden="true"></div>
+    <div class="literature-guide__shield" data-side="right" aria-hidden="true"></div>
+    <div class="literature-guide__shield" data-side="bottom" aria-hidden="true"></div>
+    <div class="literature-guide__shield" data-side="left" aria-hidden="true"></div>
+    <div class="literature-guide__spotlight" aria-hidden="true"></div>
+    <section class="literature-guide__card" role="dialog" aria-labelledby="literatureGuideTitle" aria-describedby="literatureGuideProgress literatureGuideDescription" tabindex="-1">
+      <span class="literature-guide__progress" id="literatureGuideProgress"></span>
+      <h2 class="literature-guide__title" id="literatureGuideTitle"></h2>
+      <p class="literature-guide__description" id="literatureGuideDescription"></p>
+      <button class="literature-guide__action" type="button"></button>
+    </section>
+  </div>
+
+  <script defer src="assets/literature-entry-guide.js?v=20261202"></script>
   <script src="assets/announcement-scroll.js?v=rotation-10s"></script>
   <script src="search-recommend-remediation-fixtures.js?v=20261102-domain-37"></script>
   <script src="portal-search-recommend-adapter.js?v=20261104-thinktank-access"></script>
@@ -5325,6 +5341,7 @@
       const portalInfoArticle = [...portalInfoPage.querySelectorAll("[data-portal-info-page]")]
         .find(article => article.dataset.portalInfoPage === entrySearchParams.get("page"));
       const portalHomeTitle = document.title;
+      const literatureGuide = document.getElementById("literatureEntryGuide");
       const homeEntranceRoot = document.querySelector(".mg-hero");
       if (!portalInfoArticle && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && !entrySearchParams.has("query")) {
         homeEntranceRoot.dataset.homeEntrance = "pending";
@@ -5343,7 +5360,7 @@
             { label: "精选论文库", url: "https://itic-sci.com/paper" },
             { label: "PaperLink", url: "https://itic-sci.com/paper-link/" },
             { label: "浪淘沙预印本", url: "https://itic-sci.com/langtaosha" },
-            { label: "文献资源申请", url: "https://itic-sci.com/org/" },
+            { label: "文献资源申请", url: "https://itic-sci.com/org/", literatureEntry: true },
             { label: "深圳科学导航", url: "https://itic-sci.com/sso/user/login?back_url=https%3A%2F%2Fitic-sci.bohrium.com%3Ftype%3D10001%26method%3Doauth-code" },
             { label: "探微", url: "https://itic-sci.com/ai-agent/" },
             { label: "专题知识库", url: "https://kg-cg.itic-sci.com/ChatSearch" },
@@ -10267,6 +10284,7 @@
           });
         }
 
+        if (item.literatureEntry) entry.dataset.literatureEntry = "";
         if (activeNavLabel === "集群服务" && window.PortalThinkTankAccess?.protectedUrl(item.url)) {
           entry.dataset.thinkTankEntry = "";
           entry.hidden = !window.PortalThinkTankAccess.signedIn();
@@ -10439,7 +10457,7 @@
           : { opacity: open ? 0 : 1, transform: open ? "translateY(-3px)" : "none" };
         desktopMenuAnimation?.cancel();
         desktopMenuAnimation = null;
-        if (desktopMenuReducedMotion.matches || window.matchMedia("(max-width: 1279px)").matches || typeof megaMenu.animate !== "function") {
+        if (literatureGuide.dataset.step === "2" || desktopMenuReducedMotion.matches || window.matchMedia("(max-width: 1279px)").matches || typeof megaMenu.animate !== "function") {
           finishDesktopMenuMotion();
           return;
         }
@@ -10468,6 +10486,7 @@
       });
 
       function openDesktopMenu(index, focusFirstItem = false) {
+        if (literatureGuide.dataset.step === "1") return;
         if (window.matchMedia("(max-width: 1279px)").matches) return;
 
         window.clearTimeout(closeTimer);
@@ -10494,6 +10513,7 @@
       }
 
       function closeDesktopMenu() {
+        if (literatureGuide.dataset.step === "2") return;
         window.clearTimeout(closeTimer);
         const wasClosing = activeDesktopIndex < 0 && desktopMenuAnimation;
         activeDesktopIndex = -1;
@@ -10787,6 +10807,19 @@
       } else if (initialEntryPage === "personal-center") openPersonalCenter();
       else if (initialEntryPage === "home") { clearPortalViewState(); showSurface("home"); }
       else if (!openClusterServiceRoute() && !entryQuery && !restoreEmptySearch) { clearPortalViewState(); showSurface("home"); }
+
+      if ((!initialEntryPage || initialEntryPage === "home") && !entrySearchParams.has("query") && !entrySearchParams.has("cluster") && !location.hash) {
+        const scienceIndex = NAVIGATION.findIndex(group => group.label === "科学研究");
+        document.addEventListener("DOMContentLoaded", () => window.PortalLiteratureGuide?.initialize({
+          root: literatureGuide,
+          home: homeContent,
+          trigger: desktopTriggers[scienceIndex],
+          menu: megaMenu,
+          openMenu: () => openDesktopMenu(scienceIndex),
+          closeMenu: closeDesktopMenu,
+          homeTab: homeNavTab
+        }), { once: true });
+      }
     })();
   </script>
   <script src="personal-entry.js?v=20261031-entry-fix"></script>

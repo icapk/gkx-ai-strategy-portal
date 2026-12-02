@@ -1,0 +1,109 @@
+html:has(.literature-guide[data-step]) {
+  overflow: hidden;
+}
+
+.literature-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+
+.literature-guide[hidden] {
+  display: none;
+}
+
+.literature-guide__shield,
+.literature-guide__spotlight,
+.literature-guide__card {
+  position: absolute;
+  transition-property: none !important;
+}
+
+.literature-guide__shield,
+.literature-guide__card {
+  pointer-events: auto;
+}
+
+.literature-guide__spotlight {
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #327aff, 0 0 0 4px white, 0 0 0 200vmax rgb(14 27 48 / 58%);
+}
+
+.literature-guide__card {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: 14px;
+  width: 348px;
+  max-width: calc(100vw - 24px);
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: white;
+  color: #1b2535;
+  box-shadow: 0 6px 28px rgb(17 38 72 / 18%);
+  outline: none;
+}
+
+.literature-guide__card::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: white;
+  transform: rotate(45deg);
+}
+
+.literature-guide__card[data-placement="below"]::before,
+.literature-guide__card[data-placement="above"]::before {
+  left: clamp(14px, calc(var(--guide-arrow-x) - 7px), calc(100% - 28px));
+}
+
+.literature-guide__card[data-placement="below"]::before { top: -7px; }
+.literature-guide__card[data-placement="above"]::before { bottom: -7px; }
+.literature-guide__card[data-placement="right"]::before {
+  left: -7px;
+  top: clamp(14px, calc(var(--guide-arrow-y) - 7px), calc(100% - 28px));
+}
+
+.literature-guide__title {
+  grid-area: 1 / 1 / 2 / -1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.literature-guide__description {
+  grid-area: 2 / 1 / 3 / -1;
+  margin: 8px 0 18px;
+  color: #475569;
+  font-size: 15px;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+
+.literature-guide__progress {
+  grid-area: 3 / 2;
+  color: #245ec3;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.literature-guide__action {
+  grid-area: 3 / 3;
+  padding: 8px 16px;
+  border-radius: 6px;
+  color: white;
+  background: #065cdb;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.literature-guide__action:hover { background: #004bbc; }
+.literature-guide__action:focus-visible {
+  outline: 2px solid #004bbc;
+  outline-offset: 3px;
+}
