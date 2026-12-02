@@ -2955,7 +2955,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-preprint-original">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-paper-original-actions">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -6094,7 +6094,8 @@
           author: "Yoshua Bengio · Yann LeCun · Geoffrey Hinton", venue: "Communications of the ACM",
           detail: "论文详情页提供摘要、关键词、DOI、原文链接及登录后可用的AI智能解析等能力。",
           detailUrl: PAPER_DETAIL_URL,
-          originalUrl: "https://www.cs.toronto.edu/~hinton/absps/ACM21.pdf",
+          fullTextUrl: "https://www.cs.toronto.edu/~hinton/absps/ACM21.pdf",
+          url: "https://doi.org/10.1145/3448250",
           doi: "10.1145/3448250",
           fulltextStatus: "仅详情", matchField: "摘要", matches: []
         },
@@ -6259,6 +6260,7 @@
           venue: row.venue, source: row.source, doi: row.doi, accessible: row.accessible,
           summary: row.summary || "", date: row.date || "", matches: [],
           tags: Array.isArray(row.tags) ? row.tags : [],
+          fullTextUrl: row.fullTextUrl, url: row.url,
           detailUrl: /^https?:\/\//i.test(row.detailUrl || "") ? row.detailUrl : ""
         });
       }
@@ -8583,6 +8585,22 @@
         return items;
       }
 
+      function paperOriginalActions(item) {
+        const actions = [];
+        for (const [label, href] of [["查看原文", item.fullTextUrl], ["原文链接", item.url]]) {
+          if (typeof href !== "string") continue;
+          let url;
+          try {
+            url = new URL(href.trim());
+          } catch {
+            continue;
+          }
+          if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+          actions.push(`<a class="portal-paper-original-action" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+        }
+        return actions.length ? `<div class="portal-paper-original-actions">${actions.join("")}</div>` : "";
+      }
+
       function createSearchResultCard(item, index) {
         const article = document.createElement("article");
         const catalogItem = (window.PortalPersonalCatalog || []).find(record =>
@@ -8608,14 +8626,6 @@
         const resultDetailUrl = item.detailUrl || (item.type === "论文"
           ? (item.paperChannel ? "" : PAPER_DETAIL_URL)
           : item.url || "");
-        let originalAction = "";
-        if (activeSearchType === "预印本资源" && item.type === "论文") {
-          if (item.originalUrl) {
-            originalAction = `<a class="portal-preprint-original" href="${escapeHtml(item.originalUrl)}" target="_blank" rel="noopener noreferrer">查看原文</a>`;
-          } else if (item.matches.length) {
-            originalAction = `<button class="portal-preprint-original" type="button" data-preprint-preview data-open-fulltext="${itemIndex}">查看原文</button>`;
-          }
-        }
         const resultTitle = highlightResultText(item.title, query);
         const titleControl = resultDetailUrl
           ? `<a class="portal-result-detail-link" data-result-detail-link href="${escapeHtml(resultDetailUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 ${escapeHtml(item.title)}${item.type === "论文" ? " 论文详情" : " 资源详情"}">${resultTitle}</a>`
@@ -8670,7 +8680,7 @@
               <div class="portal-search-card-tags"><span class="portal-search-card-tag portal-resource-tag">${escapeHtml(resourceLabel)}</span>${item.conference ? "" : item.tags.slice(0, 3).map((tag) => `<span class="portal-search-card-tag portal-related-tag">${escapeHtml(tag)}</span>`).join("")}</div>
               ${(item.conference ? item.conference.startDate && item.conference.endDate : item.date)
                 ? `<div class="portal-result-date"><span>${dateLabel}</span>${dateMarkup}</div>` : ""}
-              ${originalAction}
+              ${item.type === "论文" && paperChannels.has(activeSearchType) ? paperOriginalActions(item) : ""}
             </div>
             <div class="portal-result-supplemental">
               ${associationReasonMarkup}
@@ -8689,17 +8699,9 @@
         const match = matches[activeDocumentMatchIndex];
         portalDocumentTitle.textContent = activeDocumentItem.title;
         portalDocumentPage.textContent = `第 ${match.page} 页 · 第 ${match.paragraph} 段`;
-        const isPreprintPreview = activeDocumentTrigger?.hasAttribute("data-preprint-preview");
-        portalDocumentViewer.querySelector(".portal-document-header p").textContent = isPreprintPreview ? "原文预览 · 原型节选" : "搜索结果定位 · 模拟预览";
-        portalDocumentMatchCount.textContent = `第 ${activeDocumentMatchIndex + 1}/${matches.length} ${isPreprintPreview ? "段节选" : "处命中"}`;
+        portalDocumentMatchCount.textContent = `第 ${activeDocumentMatchIndex + 1}/${matches.length} 处命中`;
         portalPreviousMatch.disabled = matches.length < 2;
         portalNextMatch.disabled = matches.length < 2;
-        if (isPreprintPreview) {
-          const excerpt = document.createElement("p");
-          excerpt.textContent = match.text;
-          portalDocumentPageContent.replaceChildren(excerpt);
-          return;
-        }
         portalDocumentPageContent.innerHTML = `
           <span class="portal-document-page-number">${match.page}</span>
           <p>研究背景与相关工作表明，跨来源科技信息需要在统一检索入口下保持原始证据位置。</p>
