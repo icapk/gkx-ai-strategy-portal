@@ -422,6 +422,9 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
 .portal-search-page .portal-search-card-tag { display: inline-flex; min-height: 24px; max-width: 100%; align-items: center; border: 0; border-radius: 4px; padding: 2px 8px; background: #f7f8fa; color: #4e5969; font-size: 12px; font-weight: 400; line-height: 20px; cursor: default; overflow-wrap: anywhere; }
 .portal-search-page .portal-resource-tag { color: #165dff; background: #e8f3ff; }
 .portal-result-date { display: inline-flex; flex: none; align-items: center; gap: 8px; margin-left: auto; color: #4e5969; font-size: 14px; line-height: 22px; white-space: nowrap; }
+.portal-search-page .portal-preprint-original { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 2px 10px; border: 1px solid #bedaff; border-radius: 4px; background: #fff; color: #165dff; font: inherit; font-size: 13px; line-height: 20px; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.portal-search-page .portal-preprint-original:hover { background: #e8f3ff; }
+.portal-search-page .portal-preprint-original:focus-visible { outline: 2px solid #165dff; outline-offset: 2px; }
 .portal-result-supplemental { display: contents; }
 .portal-search-card .portal-association-reason { display: none; margin: 0; }
 .portal-search-card:has([data-evidence-snippet]:not([hidden])) .portal-association-reason { display: flex; }

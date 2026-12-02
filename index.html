@@ -2955,7 +2955,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261117-search-background">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-preprint-original">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -4831,9 +4831,6 @@
         </section></div>
                 <div class="portal-search-result-list" id="portalSearchResultList" role="tabpanel" aria-labelledby="portalSearchTypeTabs" aria-live="polite" aria-busy="false"></div>
                 <p class="portal-conference-combined" id="portalConferenceCombined" aria-live="polite" hidden></p>
-                <div class="portal-search-empty" id="portalPaperUnavailable" role="status" hidden>
-                  <h2></h2>
-                </div>
                 <div class="portal-search-empty" id="portalSearchEmpty" hidden>
               <span class="portal-empty-icon" aria-hidden="true">⌕</span>
               <h2>没有找到符合当前条件的结果</h2>
@@ -5337,7 +5334,7 @@
   <script src="home-content-20261031.js?v=20261031-portal-release-2"></script>
   <script src="home-loop-motion.js?v=20261201-single-play"></script>
   <script src="assets/vendor/portal-arco-search.js?v=20261104-ai-original-presentation"></script>
-  <script src="assets/gkx1-chinese-papers.js?v=20261203"></script>
+  <script src="assets/gkx1-foreign-papers.js?v=20261203"></script>
   <script src="conference-seed.js?v=20261109-4"></script>
   <script src="conference-catalog.js?v=20261110-conference-sort"></script>
   <script>
@@ -6097,6 +6094,7 @@
           author: "Yoshua Bengio · Yann LeCun · Geoffrey Hinton", venue: "Communications of the ACM",
           detail: "论文详情页提供摘要、关键词、DOI、原文链接及登录后可用的AI智能解析等能力。",
           detailUrl: PAPER_DETAIL_URL,
+          originalUrl: "https://www.cs.toronto.edu/~hinton/absps/ACM21.pdf",
           doi: "10.1145/3448250",
           fulltextStatus: "仅详情", matchField: "摘要", matches: []
         },
@@ -6246,31 +6244,34 @@
       ];
 
       const paperChannels = new Set([...portalSearchTypeTabs.querySelectorAll("[data-paper-channel]")].map(tab => tab.dataset.searchType));
-      const chinesePaperSource = window.Gkx1ChinesePapers;
-      const chinesePapersAvailable = chinesePaperSource?.available === true && Array.isArray(chinesePaperSource.records);
-      const chinesePapersById = new Map();
-      for (const row of chinesePapersAvailable ? chinesePaperSource.records : []) {
+      const foreignPaperSource = window.Gkx1ForeignPapers;
+      const foreignPapersAvailable = foreignPaperSource?.available === true && Array.isArray(foreignPaperSource.records);
+      const foreignPapersById = new Map();
+      for (const row of foreignPapersAvailable ? foreignPaperSource.records : []) {
         const id = String(row?.id ?? "").trim();
-        if (!id || chinesePapersById.has(id) || typeof row.title !== "string" || !row.title.trim()) continue;
-        chinesePapersById.set(id, {
-          id, title: row.title, type: "论文", paperChannel: "中文论文", author: row.author,
+        if (!id || foreignPapersById.has(id) || typeof row.title !== "string" || !row.title.trim()) continue;
+        foreignPapersById.set(id, {
+          id, title: row.title, type: "论文", paperChannel: "外文论文", author: row.author,
           venue: row.venue, source: row.source, doi: row.doi, accessible: row.accessible,
           summary: row.summary || "", date: row.date || "", matches: [],
           tags: Array.isArray(row.tags) ? row.tags : [],
           detailUrl: /^https?:\/\//i.test(row.detailUrl || "") ? row.detailUrl : ""
         });
       }
-      const chinesePapers = [...chinesePapersById.values()];
+      const foreignPapers = [...foreignPapersById.values()];
       // Result actions use stable indexes. Each search mode selects its own corpus.
-      const SEARCH_ITEMS = BASE_SEARCH_ITEMS.concat(chinesePapers);
-      const keywordItems = BASE_SEARCH_ITEMS.filter(item => item.type !== "论文").concat(chinesePapers);
+      const SEARCH_ITEMS = BASE_SEARCH_ITEMS.concat(foreignPapers);
 
       function usesPaperChannels() {
         return activeSearchMode === "关键词" || activeSearchMode === "关联" && resultBaseSearchMode === "关键词";
       }
 
-      function paperChannelUnavailable(type) {
-        return paperChannels.has(type) && (type !== "中文论文" || !chinesePapersAvailable);
+      function matchesResultType(item, type) {
+        if (type === "全部") return true;
+        if (!paperChannels.has(type)) return item.type === type;
+        if (type === "外文论文" && foreignPapersAvailable) return item.paperChannel === type;
+        // The four prototype tabs share the original paper records and card interactions.
+        return item.type === "论文" && !item.paperChannel;
       }
 
       const PAPER_COMMENT_SEEDS = {
@@ -8136,7 +8137,7 @@
 
       function normalizeKeywordMatchMode(query) {
         const terms = getQueryTerms(query).map((term) => term.toLocaleLowerCase("zh-CN"));
-        const knownTerms = [...new Set((usesPaperChannels() ? keywordItems : BASE_SEARCH_ITEMS).filter(item => !item.conference).flatMap((item) => [item.title, ...item.tags, item.personName, item.author, item.institution, item.venue, item.ipc, item.applicant, item.inventor].filter(Boolean)))]
+        const knownTerms = [...new Set((usesPaperChannels() ? SEARCH_ITEMS : BASE_SEARCH_ITEMS).filter(item => !item.conference).flatMap((item) => [item.title, ...item.tags, item.personName, item.author, item.institution, item.venue, item.ipc, item.applicant, item.inventor].filter(Boolean)))]
           .map((term) => String(term).toLocaleLowerCase("zh-CN"));
         const normalized = terms.map((term) => {
           if (knownTerms.some((known) => known.includes(term))) return term;
@@ -8175,7 +8176,7 @@
       }
 
       function sidebarResourceType() {
-        return activeSearchType === "中文论文" && chinesePapersAvailable ? "论文" : activeSearchType;
+        return paperChannels.has(activeSearchType) ? "论文" : activeSearchType;
       }
 
       function sidebarSchema() {
@@ -8229,9 +8230,6 @@
         portalSearchSidebar.dataset.empty = String(!hasFilters);
         const empty = document.getElementById("portalFiltersEmpty");
         empty.hidden = hasFilters;
-        empty.textContent = paperChannelUnavailable(activeSearchType)
-          ? "当前频道暂无可用筛选条件。"
-          : "选择论文、专利、学者或报告，可使用二次筛选。";
         updateSidebarControls();
         syncSidebarUrl();
       }
@@ -8508,7 +8506,7 @@
           if (!date) return !start && !end;
           return (!start || date >= start) && (!end || date <= end);
         };
-        const corpus = usesPaperChannels() ? keywordItems : BASE_SEARCH_ITEMS;
+        const corpus = usesPaperChannels() ? SEARCH_ITEMS : BASE_SEARCH_ITEMS;
         let items = corpus.filter((item) => {
           const fullSearchable = [item.title, item.summary, item.detail, item.type, item.source, item.meta, item.author, item.venue, item.personName, item.institution, item.ipc, item.applicant, item.inventor, ...item.tags, ...(item.matches || []).map((match) => match.text)].filter(Boolean).join(" ").toLocaleLowerCase("zh-CN");
           const scopedSearchable = ["标题", "仅标题"].includes(scope)
@@ -8540,7 +8538,7 @@
               : activeSearchMode === "关键词" && (keywordExact || matchMode === "精确匹配")
                 ? exactPhraseMatch
                 : originalMatch || expansionMatch || semanticMatch;
-          const typeMatch = options.ignoreType || activeSearchType === "全部" || (item.paperChannel || item.type) === activeSearchType;
+          const typeMatch = options.ignoreType || matchesResultType(item, activeSearchType);
           const accessMatch = options.ignoreFacets || !document.getElementById("accessibleOnly")?.checked || item.accessible;
           const scopeMatch = options.ignoreFacets || scope !== "全文检索" || Boolean(getReportDocumentMatches(item).length);
           const publishTime = String(filterValues.get("publishTime") || "不限时间");
@@ -8603,6 +8601,14 @@
         const resultDetailUrl = item.detailUrl || (item.type === "论文"
           ? (item.paperChannel ? "" : PAPER_DETAIL_URL)
           : item.url || "");
+        let originalAction = "";
+        if (activeSearchType === "预印本资源" && item.type === "论文") {
+          if (item.originalUrl) {
+            originalAction = `<a class="portal-preprint-original" href="${escapeHtml(item.originalUrl)}" target="_blank" rel="noopener noreferrer">查看原文</a>`;
+          } else if (item.matches.length) {
+            originalAction = `<button class="portal-preprint-original" type="button" data-preprint-preview data-open-fulltext="${itemIndex}">查看原文</button>`;
+          }
+        }
         const resultTitle = highlightResultText(item.title, query);
         const titleControl = resultDetailUrl
           ? `<a class="portal-result-detail-link" data-result-detail-link href="${escapeHtml(resultDetailUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 ${escapeHtml(item.title)}${item.type === "论文" ? " 论文详情" : " 资源详情"}">${resultTitle}</a>`
@@ -8657,6 +8663,7 @@
               <div class="portal-search-card-tags"><span class="portal-search-card-tag portal-resource-tag">${escapeHtml(resourceLabel)}</span>${item.conference ? "" : item.tags.slice(0, 3).map((tag) => `<span class="portal-search-card-tag portal-related-tag">${escapeHtml(tag)}</span>`).join("")}</div>
               ${(item.conference ? item.conference.startDate && item.conference.endDate : item.date)
                 ? `<div class="portal-result-date"><span>${dateLabel}</span>${dateMarkup}</div>` : ""}
+              ${originalAction}
             </div>
             <div class="portal-result-supplemental">
               ${associationReasonMarkup}
@@ -8675,9 +8682,17 @@
         const match = matches[activeDocumentMatchIndex];
         portalDocumentTitle.textContent = activeDocumentItem.title;
         portalDocumentPage.textContent = `第 ${match.page} 页 · 第 ${match.paragraph} 段`;
-        portalDocumentMatchCount.textContent = `第 ${activeDocumentMatchIndex + 1}/${matches.length} 处命中`;
+        const isPreprintPreview = activeDocumentTrigger?.hasAttribute("data-preprint-preview");
+        portalDocumentViewer.querySelector(".portal-document-header p").textContent = isPreprintPreview ? "原文预览 · 原型节选" : "搜索结果定位 · 模拟预览";
+        portalDocumentMatchCount.textContent = `第 ${activeDocumentMatchIndex + 1}/${matches.length} ${isPreprintPreview ? "段节选" : "处命中"}`;
         portalPreviousMatch.disabled = matches.length < 2;
         portalNextMatch.disabled = matches.length < 2;
+        if (isPreprintPreview) {
+          const excerpt = document.createElement("p");
+          excerpt.textContent = match.text;
+          portalDocumentPageContent.replaceChildren(excerpt);
+          return;
+        }
         portalDocumentPageContent.innerHTML = `
           <span class="portal-document-page-number">${match.page}</span>
           <p>研究背景与相关工作表明，跨来源科技信息需要在统一检索入口下保持原始证据位置。</p>
@@ -8728,8 +8743,8 @@
           : `当前条件下没有${activeSearchType === "全部" ? "" : activeSearchType}结果`;
         portalSearchTypeTabs.querySelectorAll("[data-search-type]").forEach((tab) => {
           const type = tab.dataset.searchType;
-          const count = type === "全部" ? allTypeItems.length : allTypeItems.filter(item => (item.paperChannel || item.type) === type).length;
-          tab.querySelector("[data-search-type-count]").textContent = paperChannelUnavailable(type) ? "" : String(count);
+          const count = type === "全部" ? allTypeItems.length : allTypeItems.filter(item => matchesResultType(item, type)).length;
+          tab.querySelector("[data-search-type-count]").textContent = String(count);
         });
         updateFilterCount();
         const resultLabelTab = portalSearchTypeTabs.querySelector('[aria-selected="true"]');
@@ -8741,13 +8756,7 @@
           ? conferenceCatalog?.combinedRecommendation("recent", { candidateIds: new Set(items.map(item => item.id)) })
           : null;
         conferenceCatalog?.renderCombinedRecommendation(portalConferenceCombined, conferenceRecommendation);
-        const unavailable = paperChannelUnavailable(activeSearchType);
-        const unavailablePanel = document.getElementById("portalPaperUnavailable");
-        unavailablePanel.hidden = !unavailable;
-        if (unavailable) unavailablePanel.querySelector("h2").textContent = activeSearchType + "暂未接入";
-        portalSearchResultCount.hidden = unavailable;
-        portalSearchResultRange.hidden = unavailable;
-        portalSearchEmpty.hidden = unavailable || visibleItems.length !== 0;
+        portalSearchEmpty.hidden = visibleItems.length !== 0;
         updateSearchModePanels({ candidates: associationCandidates, items, visibleItems });
         renderResultQueryControls();
         window.PortalSearchMotion?.animateResults(resultsChanged ? contentSnapshot : null);
