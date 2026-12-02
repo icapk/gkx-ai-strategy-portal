@@ -6248,11 +6248,19 @@
       const paperChannels = new Set([...portalSearchTypeTabs.querySelectorAll("[data-paper-channel]")].map(tab => tab.dataset.searchType));
       const chinesePaperSource = window.Gkx1ChinesePapers;
       const chinesePapersAvailable = chinesePaperSource?.available === true && Array.isArray(chinesePaperSource.records);
-      const chinesePapers = (chinesePapersAvailable ? chinesePaperSource.records : []).map(row => ({
-        ...row, type: "论文", paperChannel: "中文论文", summary: row.summary || "", date: row.date || "",
-        tags: Array.isArray(row.tags) ? row.tags : [], matches: [],
-        detailUrl: /^https?:\/\//i.test(row.detailUrl || "") ? row.detailUrl : ""
-      }));
+      const chinesePapersById = new Map();
+      for (const row of chinesePapersAvailable ? chinesePaperSource.records : []) {
+        const id = String(row?.id ?? "").trim();
+        if (!id || chinesePapersById.has(id) || typeof row.title !== "string" || !row.title.trim()) continue;
+        chinesePapersById.set(id, {
+          id, title: row.title, type: "论文", paperChannel: "中文论文", author: row.author,
+          venue: row.venue, source: row.source, doi: row.doi, accessible: row.accessible,
+          summary: row.summary || "", date: row.date || "", matches: [],
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          detailUrl: /^https?:\/\//i.test(row.detailUrl || "") ? row.detailUrl : ""
+        });
+      }
+      const chinesePapers = [...chinesePapersById.values()];
       // Result actions use stable indexes. Each search mode selects its own corpus.
       const SEARCH_ITEMS = BASE_SEARCH_ITEMS.concat(chinesePapers);
       const keywordItems = BASE_SEARCH_ITEMS.filter(item => item.type !== "论文").concat(chinesePapers);
@@ -7263,13 +7271,14 @@
 
       function setSearchType(type) {
         const tabs = [...portalSearchTypeTabs.querySelectorAll("[data-search-type]")];
-        if (usesPaperChannels() && type === "论文") type = "中文论文";
-        if (!usesPaperChannels() && paperChannels.has(type)) type = "论文";
+        const splitPapers = usesPaperChannels();
+        if (splitPapers && type === "论文") type = "中文论文";
+        if (!splitPapers && paperChannels.has(type)) type = "论文";
         activeSearchType = tabs.some((tab) => tab.dataset.searchType === type) ? type : "全部";
         tabs.forEach((tab) => {
           const active = tab.dataset.searchType === activeSearchType;
           const label = tab.dataset.searchType;
-          tab.hidden = label === "项目" && !active || label === "论文" && usesPaperChannels() || paperChannels.has(label) && !usesPaperChannels();
+          tab.hidden = (label === "项目" && !active) || (label === "论文" && splitPapers) || (paperChannels.has(label) && !splitPapers);
           tab.classList.toggle("is-active", active);
           tab.setAttribute("aria-selected", String(active));
           tab.tabIndex = active ? 0 : -1;
