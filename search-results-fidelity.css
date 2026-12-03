@@ -426,6 +426,50 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
 .portal-search-page .portal-paper-original-action { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 2px 10px; border: 1px solid #bedaff; border-radius: 4px; background: #fff; color: #165dff; font: inherit; font-size: 13px; line-height: 20px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .portal-search-page .portal-paper-original-action:hover { background: #e8f3ff; }
 .portal-search-page .portal-paper-original-action:focus-visible { outline: 2px solid #165dff; outline-offset: 2px; }
+.portal-paper-original-actions:has(.portal-paper-source-popover:popover-open) > button {
+  border-color: #165dff;
+  background: #e8f3ff;
+}
+.portal-paper-source-popover {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(320px, calc(100vh - 32px));
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: #fff;
+  color: #1d2129;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(29,33,41,.12);
+}
+@supports (position-area: block-end span-inline-start) {
+  .portal-paper-source-popover {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    justify-self: end;
+    margin: 6px 0;
+    max-width: calc(100% - 12px);
+    max-height: min(320px, calc(100% - 12px));
+  }
+}
+.portal-paper-source-popover a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.portal-paper-source-popover a:hover,
+.portal-paper-source-popover a:focus-visible {
+  color: #165dff;
+  background: #e8f3ff;
+}
 .portal-result-supplemental { display: contents; }
 .portal-search-card .portal-association-reason { display: none; margin: 0; }
 .portal-search-card:has([data-evidence-snippet]:not([hidden])) .portal-association-reason { display: flex; }

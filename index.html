@@ -2955,7 +2955,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-paper-original-actions">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-paper-source-links">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -6107,7 +6107,10 @@
           detail: "论文详情页提供摘要、关键词、DOI、原文链接及登录后可用的AI智能解析等能力。",
           detailUrl: PAPER_DETAIL_URL,
           fullTextUrl: "https://www.cs.toronto.edu/~hinton/absps/ACM21.pdf",
-          url: "https://doi.org/10.1145/3448250",
+          url: [
+            "https://doi.org/10.1145/3448250",
+            "https://www.semanticscholar.org/paper/87d5b61f5b6fdb0a57fc66b5c5bb428c398eaa86"
+          ],
           doi: "10.1145/3448250",
           fulltextStatus: "仅详情", matchField: "摘要", matches: []
         },
@@ -6272,7 +6275,7 @@
           venue: row.venue, source: row.source, doi: row.doi, accessible: row.accessible,
           summary: row.summary || "", date: row.date || "", matches: [],
           tags: Array.isArray(row.tags) ? row.tags : [],
-          fullTextUrl: row.fullTextUrl, url: row.url,
+          fullTextUrl: row.fullTextUrl, url: row.originalUrls ?? row.url,
           detailUrl: /^https?:\/\//i.test(row.detailUrl || "") ? row.detailUrl : ""
         });
       }
@@ -8599,20 +8602,34 @@
         return items;
       }
 
-      function paperOriginalActions(item) {
-        const actions = [];
-        for (const [label, href] of [["查看原文", item.fullTextUrl], ["原文链接", item.url]]) {
-          if (typeof href !== "string") continue;
-          let url;
-          try {
-            url = new URL(href.trim());
-          } catch {
-            continue;
-          }
-          if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-          actions.push(`<a class="portal-paper-original-action" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+      function paperWebUrl(value) {
+        if (typeof value !== "string" || !/^https?:\/\//i.test(value.trim())) return "";
+        try {
+          const url = new URL(value.trim());
+          return url.username || url.password ? "" : url.href;
+        } catch {
+          return "";
         }
-        return actions.length ? `<div class="portal-paper-original-actions">${actions.join("")}</div>` : "";
+      }
+
+      function paperOriginalActions(item, itemIndex) {
+        const fullText = paperWebUrl(item.fullTextUrl);
+        const suppliedLinks = Array.isArray(item.url) ? item.url : [item.url];
+        const sourceLinks = [...new Set(suppliedLinks.map(paperWebUrl).filter(Boolean))];
+        if (!fullText && !sourceLinks.length) return "";
+
+        const actionLink = (label, url) => `<a class="portal-paper-original-action" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+        const menuId = `portal-paper-sources-${itemIndex}`;
+        let sourceAction = "";
+        if (sourceLinks.length === 1) {
+          sourceAction = actionLink("原文链接", sourceLinks[0]);
+        } else if (sourceLinks.length > 1) {
+          const links = sourceLinks.map(url => `<li><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a></li>`).join("");
+          sourceAction = `
+            <button class="portal-paper-original-action" type="button" popovertarget="${menuId}">原文链接</button>
+            <ul class="portal-paper-source-popover" id="${menuId}" popover aria-label="${escapeHtml(item.title)}的原文链接">${links}</ul>`;
+        }
+        return `<div class="portal-paper-original-actions">${fullText ? actionLink("查看原文", fullText) : ""}${sourceAction}</div>`;
       }
 
       function createSearchResultCard(item, index) {
@@ -8694,7 +8711,7 @@
               <div class="portal-search-card-tags"><span class="portal-search-card-tag portal-resource-tag">${escapeHtml(resourceLabel)}</span>${item.conference ? "" : item.tags.slice(0, 3).map((tag) => `<span class="portal-search-card-tag portal-related-tag">${escapeHtml(tag)}</span>`).join("")}</div>
               ${(item.conference ? item.conference.startDate && item.conference.endDate : item.date)
                 ? `<div class="portal-result-date"><span>${dateLabel}</span>${dateMarkup}</div>` : ""}
-              ${item.type === "论文" && paperChannels.has(activeSearchType) ? paperOriginalActions(item) : ""}
+              ${item.type === "论文" && paperChannels.has(activeSearchType) ? paperOriginalActions(item, itemIndex) : ""}
             </div>
             <div class="portal-result-supplemental">
               ${associationReasonMarkup}
@@ -9644,6 +9661,11 @@
         renderSearchResults();
       });
       portalSearchResultList.addEventListener("click", (event) => {
+        const sourceLink = event.target.closest(".portal-paper-source-popover a");
+        if (sourceLink) {
+          sourceLink.closest(".portal-paper-source-popover").hidePopover();
+          return;
+        }
         const reportMore = event.target.closest("[data-report-more]");
         if (reportMore) {
           const extra = document.getElementById(reportMore.getAttribute("aria-controls"));
