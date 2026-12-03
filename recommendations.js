@@ -3398,7 +3398,29 @@
   const srSavePaper=savePaperState;
   savePaperState=async function(next,silent){const context=SR.userContextVersion(),before=paperState||emptyPaperState(),changed=PAPER_ITEMS.filter(x=>before.saved.includes(x.id)!==next.saved.includes(x.id)||before.ratings[x.id]!==next.ratings[x.id]);try{for(const x of changed){await SR.setResourceState({resourceId:x.id,isFavorite:next.saved.includes(x.id),rating:next.ratings[x.id]||null,domainTags:x.tags});if(context!==SR.userContextVersion())return false}if(changed.length){const shared=loadPaperState();next={...next,saved:shared.saved,ratings:shared.ratings}}srSavePaper(next,silent);return true}catch(error){if(context===SR.userContextVersion())showToast(error.message||'文献状态未保存，请重试');return false}};
   createPaperComments=function(item){const s=SR.commentsSnapshot(item.id),wrapper=createElement('section','rec-paper-comments');wrapper.id='rec-paper-comments-'+item.id;wrapper.innerHTML='<h4>评论</h4>'+s.publicItems.map(c=>`<article><strong>已审核 · 公开可见</strong><p>${srSafe(c.text)}</p><time>${srSafe(formatPrototypeDate(c.createdAt,true))}</time>${c.authorUserId===SR.snapshot().userId?`<button type="button" data-sr-withdraw="${c.commentId}">撤回本人评论</button>`:''}</article>`).join('')+(s.publicItems.length?'':'<p>暂无已审核公开评论。</p>')+s.myItems.map(c=>`<article class="is-own-comment"><strong>我的评论 · ${({PENDING:'待审核',RETURNED:'退回修改',REJECTED:'已驳回'})[c.status]} · 仅本人可见</strong><p>${srSafe(c.text)}</p><small>${srSafe(c.reason)}</small><button type="button" data-sr-withdraw="${c.commentId}">撤回评论</button>${c.status==='RETURNED'?`<form data-sr-paper-comment="${item.id}" data-comment-id="${c.commentId}" data-version="${c.version}"><textarea name="comment" maxlength="300" required>${srSafe(c.text)}</textarea><button>修改后重新提交</button><small role="status"></small></form>`:''}</article>`).join('')+`<form class="rec-comment-form" data-sr-paper-comment="${item.id}"><label>发表评论（1–300字）<textarea name="comment" rows="3" maxlength="300" required placeholder="请围绕文献内容理性交流"></textarea></label><button type="submit">提交审核</button><small role="status">提交审核后仅本人可见，通过后公开。</small></form>`;return wrapper};
-  paperList?.addEventListener('submit',async e=>{const form=e.target.closest('[data-sr-paper-comment]');if(!form)return;e.preventDefault();const b=form.querySelector('button');b.disabled=true;try{await SR.submitComment({paperId:form.dataset.srPaperComment,text:form.querySelector('textarea').value,commentId:form.dataset.commentId,version:Number(form.dataset.version),clientMutationId:srId()});renderPapers();showToast('评论已提交审核，仅本人可见')}catch(err){form.querySelector('[role=status]').textContent=err.message;b.disabled=false}});
+  paperList?.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-sr-paper-comment]');
+    if (!form) return;
+    event.preventDefault();
+    const submit = form.querySelector('button');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const viewer = SR.snapshot().userId;
+    try {
+      const paper = PAPER_ITEMS.find(item => item.id === form.dataset.srPaperComment);
+      const comment = await SR.submitComment({
+        paperId: form.dataset.srPaperComment, title: paper?.title, source: '论文评论',
+        text: form.querySelector('textarea').value,
+        commentId: form.dataset.commentId, version: Number(form.dataset.version), clientMutationId: srId()
+      });
+      if (SR.snapshot().userId !== viewer) return;
+      renderPapers();
+      showToast(comment.status === 'REJECTED' ? `评论已驳回。${comment.reason || ''}` : '评论已提交，待人工审核。');
+    } catch (error) {
+      form.querySelector('[role=status]').textContent = error.message || '评论未提交，请重试。';
+      submit.disabled = false;
+    }
+  });
   paperList?.addEventListener('click',async e=>{const b=e.target.closest('[data-sr-withdraw]');if(!b)return;try{await SR.withdrawComment(b.dataset.srWithdraw);renderPapers();showToast('评论已撤回')}catch(err){showToast(err.message||'评论未撤回')}});
   const srReports=getReportItems;
   function srReportRequest(items){const portalContext={profileVersion:SR.profile().profileVersion};if(activeReportMode==='latest')portalContext.reportRule=reportRule?.value==='composite'?'COMPOSITE':'LATEST';if(activeReportMode==='exclusive')portalContext.audiencePreference=({government:'GOVERNMENT',research:'RESEARCH_INSTITUTION',innovation:'INNOVATION_ENTITY'})[activeReportAudience];return{resourceType:'REPORT',scene:({latest:'LATEST',hot:'POPULAR',exclusive:'EXCLUSIVE'})[activeReportMode],items,portalContext,serverTime:new Date(PROTOTYPE_REFERENCE_TIME).toISOString()}}

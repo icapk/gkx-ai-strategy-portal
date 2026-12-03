@@ -38,6 +38,7 @@ import { cloneElement, createElement, isValidElement, useCallback, useEffect, us
 import { createPortal } from "react-dom";
 import "../../../assets/announcement-scroll.js";
 import "../../../assets/announcement-scroll.css";
+import "./comment-queue.css";
 
 type PageKey =
   | "report-management"
@@ -160,6 +161,7 @@ const REPORT_OPERATION_RECORDS_STORAGE_KEY = "gkx-portal-admin:operation-records
 function readStoredActivePage(): PageKey {
   if (typeof window === "undefined") return "report-management";
   try {
+    if (new URLSearchParams(window.location.search).get("page") === "audit-content") return "audit-content";
     const stored = window.localStorage.getItem(ACTIVE_PAGE_STORAGE_KEY);
     return stored && Object.prototype.hasOwnProperty.call(pageLabels, stored) ? stored as PageKey : "report-management";
   } catch {
@@ -170,6 +172,7 @@ function readStoredActivePage(): PageKey {
 function readStoredAuditTab(): AuditContentTab {
   if (typeof window === "undefined") return "comments";
   try {
+    if (new URLSearchParams(window.location.search).get("page") === "audit-content") return "comments";
     const stored = window.localStorage.getItem(AUDIT_TAB_STORAGE_KEY);
     return stored === "comments" || stored === "scholars" || stored === "reports" ? stored : "comments";
   } catch {
@@ -485,11 +488,6 @@ const initialWorkflowRows = [
   { id: "workflow-report", 流程ID: "FLOW-202607-001", 流程名称: "报告审核流程", 发布时间: "2026-07-08", 发布状态: "已发布" },
   { id: "workflow-scholar", 流程ID: "FLOW-202607-002", 流程名称: "认证学者审核流程", 发布时间: "2026-07-05", 发布状态: "未发布" },
   { id: "workflow-comment", 流程ID: "FLOW-202607-003", 流程名称: "评论审核流程", 发布时间: "2026-07-01", 发布状态: "已发布" },
-];
-
-const commentRows = [
-  { 用户名: "李安", 评论内容: "这篇论文对人工智能发展趋势的分析很有参考价值。", 审核渠道: "门户论文", 提交时间: "2026-07-13 10:24", 状态: "待审核", 驳回意见: "" },
-  { 用户名: "王宁", 评论内容: "希望社区后续可以增加更多智能制造案例。", 审核渠道: "社区评论", 提交时间: "2026-07-13 09:48", 状态: "待审核", 驳回意见: "" },
 ];
 
 const scholarRows = [
@@ -3444,9 +3442,222 @@ function ReportAuditHistoryPage() {
   );
 }
 
+type CommentOutcome = "REVIEW" | "PASS" | "REJECT" | "UNAVAILABLE";
+type AuditComment = {
+  commentId: string;
+  text: string;
+  authorUserId: string;
+  authorName: string;
+  source: string;
+  title: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "RETURNED";
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  reason: string;
+  review: {
+    outcome: CommentOutcome;
+    suggestion: "建议通过" | "建议人工复核" | null;
+    time: string | null;
+    evidence: { field: string; quote: string; category: string; reason: string }[];
+    check: string | null;
+  };
+  history: { actor: string; action: string; reason: string; time: string }[];
+};
+
+type CommentDecision = "APPROVE" | "REJECT" | "HIDE";
+declare global {
+  interface Window {
+    PortalSearchRecommend: {
+      getAdminComments: () => Promise<{ items: AuditComment[] }>;
+      subscribe: (listener: () => void) => () => void;
+      decideComment: (request: { commentId: string; version: number; decision: CommentDecision; reason: string; clientMutationId: string }) => Promise<AuditComment>;
+    };
+  }
+}
+
+const commentOutcomes = {
+  REVIEW: { label: "转人工复核", tone: "warning" },
+  PASS: { label: "转人工确认", tone: "info" },
+  REJECT: { label: "直接驳回", tone: "danger" },
+  UNAVAILABLE: { label: "AI 初审未完成", tone: "neutral" },
+} as const;
+
+function commentState(comment: AuditComment) {
+  if (comment.status === "PENDING") return comment.review.outcome === "REVIEW" ? "待人工复核" : "待人工审核";
+  if (comment.status === "REJECTED" && comment.history.some((event) => event.action === "取消展示" && event.time === comment.updatedAt)) return "已取消展示";
+  return { APPROVED: "已通过", REJECTED: "已驳回", RETURNED: "退回修改" }[comment.status];
+}
+
+function reviewDate(value: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" }).slice(0, 16);
+}
+
+const initialCommentFilters = { status: "全部", outcome: "全部", source: "全部", query: "" };
+
+function CommentQueue({ notify }: { notify: Notify }) {
+  const [comments, setComments] = useState<AuditComment[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
+  const [filters, setFilters] = useState(initialCommentFilters);
+  const [draft, setDraft] = useState(initialCommentFilters);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [opinion, setOpinion] = useState("");
+  const [reasonError, setReasonError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const selected = comments.find((comment) => comment.commentId === selectedId);
+  const close = () => { setSelectedId(null); setReasonError(""); setOpinion(""); };
+  useEffect(() => {
+    let active = true;
+    const service = window.PortalSearchRecommend;
+    if (!service) { setLoadState("failed"); return; }
+    const refresh = async () => {
+      try {
+        const { items } = await service.getAdminComments();
+        if (active) { setComments(items); setLoadState("ready"); }
+      } catch {
+        if (active) setLoadState("failed");
+      }
+    };
+    void refresh();
+    const unsubscribe = service.subscribe(refresh);
+    return () => { active = false; unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    if (!selectedId) return;
+    const onEscape = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [selectedId]);
+
+  const visibleComments = comments.filter((comment) => (
+    (filters.status === "全部" || filters.status === commentState(comment))
+    && (filters.outcome === "全部" || filters.outcome === commentOutcomes[comment.review.outcome].label)
+    && (filters.source === "全部" || filters.source === comment.source)
+    && (!filters.query.trim() || [comment.text, comment.authorName, comment.title].some((text) => text?.includes(filters.query.trim())))
+  ));
+  const needsReview = comments.filter((comment) => comment.status === "PENDING" && comment.review.outcome === "REVIEW").length;
+  const needsFallback = comments.filter((comment) => comment.status === "PENDING" && comment.review.outcome === "UNAVAILABLE").length;
+  function open(commentId: string) { setReasonError(""); setOpinion(""); setSelectedId(commentId); }
+  function filterOnOutcome(outcome: CommentOutcome) {
+    const next = { ...initialCommentFilters, status: outcome === "REVIEW" ? "待人工复核" : "待人工审核", outcome: commentOutcomes[outcome].label };
+    setFilters(next); setDraft(next);
+  }
+  const submit = (comment: AuditComment, decision: CommentDecision, reason: string) => (
+    window.PortalSearchRecommend.decideComment({ commentId: comment.commentId, version: comment.version, decision, reason, clientMutationId: crypto.randomUUID() })
+  );
+  async function decide(decision: CommentDecision) {
+    if (!selected || busy) return;
+    if ((!opinion.trim()) && (decision !== "APPROVE" || selected.status !== "PENDING")) {
+      setReasonError(decision === "HIDE" ? "请填写取消展示原因" : decision === "REJECT" ? "请填写驳回原因" : "请填写改判原因"); return;
+    }
+    setBusy(true);
+    try {
+      await submit(selected, decision, opinion.trim());
+      close();
+      notify(decision === "HIDE" ? "已取消展示" : decision === "APPROVE" ? "评论已通过，可在前台展示" : "评论已驳回");
+    } catch (error) { notify(error instanceof Error ? error.message : "处理失败，请重试", "error"); }
+    finally { setBusy(false); }
+  }
+  async function approveBatch(ids: string[], clearSelection: () => void) {
+    const records = comments.filter((comment) => ids.includes(comment.commentId));
+    if (busy || !records.length || records.some((comment) => comment.status !== "PENDING")) return;
+    setBusy(true);
+    let done = 0;
+    try {
+      for (const record of records) { await submit(record, "APPROVE", "人工批量审核通过"); done++; }
+      notify(`已通过 ${done} 条评论`);
+    } catch (error) { notify(`已通过 ${done} 条。${error instanceof Error ? error.message : "处理失败，请重试"}`, "error"); }
+    finally { setBusy(false); clearSelection(); }
+  }
+  const tableRows = visibleComments.map((comment) => {
+    const policy = commentOutcomes[comment.review.outcome];
+    return {
+      id: comment.commentId, status: comment.status,
+      评论内容: <div className="cq-summary"><strong title={comment.text}>{comment.text}</strong><small>{comment.authorName || comment.authorUserId} · {reviewDate(comment.createdAt)}</small></div>,
+      渠道: comment.source, "AI 初审处置": <span className={`cq-outcome ${policy.tone}`}>{policy.label}</span>,
+      "AI 建议": comment.review.suggestion || "—", 审核状态: <StatusTag value={commentState(comment)} />,
+    };
+  });
+  return (
+    <div className="comment-queue">
+      {(needsReview > 0 || needsFallback > 0) && <div className="cq-notice" role="status">
+        <Bell size={16} aria-hidden="true" /><strong>人工审核提醒</strong>
+        {needsReview > 0 && <button type="button" onClick={() => filterOnOutcome("REVIEW")}>{needsReview} 条评论待人工复核</button>}
+        {needsFallback > 0 && <button type="button" onClick={() => filterOnOutcome("UNAVAILABLE")}>{needsFallback} 条 AI 初审未完成</button>}
+      </div>}
+      <form className="cq-filters" onSubmit={(event) => { event.preventDefault(); setFilters(draft); }}>
+        <FilterSelect label="审核状态" options={["全部", "待人工审核", "待人工复核", "已通过", "已驳回", "已取消展示", "退回修改"]} value={draft.status} onChange={(status) => setDraft({ ...draft, status })} />
+        <FilterSelect label="AI 初审处置" options={["全部", ...Object.values(commentOutcomes).map((value) => value.label)]} value={draft.outcome} onChange={(outcome) => setDraft({ ...draft, outcome })} />
+        <FilterSelect label="审核渠道" options={["全部", ...new Set(comments.map((comment) => comment.source).filter(Boolean))]} value={draft.source} onChange={(source) => setDraft({ ...draft, source })} />
+        <FilterInput label="" ariaLabel="搜索评论" placeholder="搜索评论、用户或关联内容" value={draft.query} onChange={(query) => setDraft({ ...draft, query })} clearable />
+        <Button type="submit" variant="primary">查询</Button>
+        <Button onClick={() => { setDraft(initialCommentFilters); setFilters(initialCommentFilters); }}>重置</Button>
+      </form>
+      <DataTable
+        key={tableRows.map((row) => row.id).join("|")}
+        columns={["评论内容", "渠道", "AI 初审处置", "AI 建议", "审核状态"]} columnWidthOverrides={{ 评论内容: 280, 渠道: 85, "AI 初审处置": 125, "AI 建议": 121, 审核状态: 112 }}
+        fullTextColumns={["评论内容"]} rows={tableRows} rowKey={(row) => row.id} actionWidth={78} selectable
+        actions={(row) => <ActionLinks actions={[row.status === "PENDING" ? "审核" : "查看详情"]} onAction={() => open(row.id)} />}
+        batchActions={(selection, clear) => <button type="button" disabled={busy || selection.some((row) => row.status !== "PENDING")} onClick={() => void approveBatch(selection.map((row) => row.id), clear)}>批量通过</button>}
+        footerNote={!visibleComments.length && <p className="cq-empty">{loadState === "failed" ? "评论队列加载失败，请刷新重试" : loadState === "loading" ? "正在加载评论…" : "没有符合条件的评论"}</p>}
+        paginationTotalLabel={`共计 ${visibleComments.length} 条`}
+      />
+      {selected && createPortal(
+        <div className="modal-backdrop cq-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+          <section className="cq-drawer" role="dialog" aria-modal="true" aria-label="评论审核详情">
+            <ModalHeader title="评论审核详情" close={close} />
+            <div className="cq-drawer-body">
+              <section className="cq-section">
+                <div className="cq-section-title"><h3>评论原文</h3><StatusTag value={commentState(selected)} /></div>
+                <p className="cq-quote">{selected.text}</p>
+                <dl className="cq-meta">
+                  <dt>提交用户</dt><dd>{selected.authorName || selected.authorUserId}</dd>
+                  <dt>提交时间</dt><dd>{reviewDate(selected.createdAt)}</dd>
+                  <dt>审核渠道</dt><dd>{selected.source}</dd>
+                  <dt>前台展示</dt><dd>{selected.status === "APPROVED" ? "已展示" : "未展示"}</dd>
+                  <dt>关联内容</dt><dd className="cq-wide">{selected.title || "—"}</dd>
+                </dl>
+              </section>
+              <section className="cq-section">
+                <div className="cq-section-title"><h3>AI 初审</h3><span className={`cq-outcome ${commentOutcomes[selected.review.outcome].tone}`}>{commentOutcomes[selected.review.outcome].label}</span></div>
+                <dl className="cq-meta">
+                  <dt>AI 建议</dt><dd>{selected.review.suggestion || "—"}</dd>
+                  <dt>处理时间</dt><dd>{reviewDate(selected.review.time)}</dd>
+                </dl>
+                {(selected.review.evidence || []).map((item, index) => <div className="cq-evidence" key={index}>
+                  <div className="cq-evidence-title">{selected.review.outcome === "REJECT" ? "驳回依据" : "建议依据"}</div>
+                  <dl className="cq-evidence-list">
+                    <dt>审核字段</dt><dd>{item.field}</dd>
+                    <dt>风险类别</dt><dd>{item.category}</dd>
+                    <dt>原文片段</dt><dd>“{item.quote}”</dd>
+                    <dt>判断依据</dt><dd>{item.reason}</dd>
+                  </dl>
+                </div>)}
+                {selected.review.check && <div className="cq-check"><strong>{selected.review.outcome === "UNAVAILABLE" ? "人工接手原因" : "待核实事项"}</strong><p>{selected.review.check}</p></div>}
+              </section>
+              {selected.history.length > 0 && <section className="cq-section"><div className="cq-section-title"><h3>处理记录</h3></div><ol className="cq-history">{[...selected.history].sort((a, b) => b.time.localeCompare(a.time)).map((item, index) => <li key={index}><div><strong>{item.action}</strong><span>{item.actor} · {reviewDate(item.time)}</span></div>{item.reason && <p>{item.reason}</p>}</li>)}</ol></section>}
+              {selected.status !== "RETURNED" && <section className="cq-section cq-opinion">
+                <label htmlFor="cq-opinion">{selected.status === "PENDING" ? "审核意见" : "改判原因"}</label>
+                <textarea id="cq-opinion" value={opinion} onChange={(event) => { setOpinion(event.target.value); setReasonError(""); }} placeholder={selected.status === "PENDING" ? "驳回时请填写原因" : "改变当前处理结果时，请填写原因"} aria-invalid={Boolean(reasonError)} />
+                {reasonError && <small role="alert">{reasonError}</small>}
+              </section>}
+            </div>
+            <footer className="cq-footer"><Button onClick={close}>关闭</Button>
+              {selected.status === "PENDING" && <><Button disabled={busy} onClick={() => void decide("REJECT")}>驳回</Button><Button variant="primary" disabled={busy} onClick={() => void decide("APPROVE")}>通过</Button></>}
+              {selected.status === "APPROVED" && <Button disabled={busy} onClick={() => void decide("HIDE")}>取消展示</Button>}
+              {selected.status === "REJECTED" && <Button disabled={busy} variant="primary" onClick={() => void decide("APPROVE")}>改判通过</Button>}
+            </footer>
+          </section>
+        </div>, document.body)}
+    </div>
+  );
+}
+
 function AuditContent({ historyOpen, onOpenHistory, notify }: { historyOpen: boolean; onOpenHistory: () => void; notify: Notify }) {
   const [tab, setTab] = useState<AuditContentTab>(readStoredAuditTab);
-  const [comments, setComments] = useState(commentRows);
   const [scholars, setScholars] = useState(scholarRows);
   const [reports, setReports] = useState(auditReportRows);
   const [reportEntryMethod, setReportEntryMethod] = useState("全部");
@@ -3460,8 +3671,6 @@ function AuditContent({ historyOpen, onOpenHistory, notify }: { historyOpen: boo
   const [reportRejectReason, setReportRejectReason] = useState("");
   const [reportRejectSubmitted, setReportRejectSubmitted] = useState(false);
   const [, setReportAuditRecords] = useState<Array<{ reportId: string; reportTitle: string; reviewer: string; auditedAt: string; version: string; reason: string }>>([]);
-  const [rejectingComment, setRejectingComment] = useState<(typeof commentRows)[number] | null>(null);
-  const [rejectOpinion, setRejectOpinion] = useState("");
   useEffect(() => {
     try {
       window.localStorage.setItem(AUDIT_TAB_STORAGE_KEY, tab);
@@ -3511,45 +3720,7 @@ function AuditContent({ historyOpen, onOpenHistory, notify }: { historyOpen: boo
         <button type="button" role="tab" aria-selected={tab === "scholars"} className={`arco-tabs-header-title ${tab === "scholars" ? "active arco-tabs-header-title-active" : ""}`} onClick={() => setTab("scholars")}><span className="arco-tabs-header-title-text">认证学者审核</span></button>
         <button type="button" role="tab" aria-selected={tab === "reports"} className={`arco-tabs-header-title ${tab === "reports" ? "active arco-tabs-header-title-active" : ""}`} onClick={() => setTab("reports")}><span className="arco-tabs-header-title-text">报告审核</span></button>
       </div>
-      {tab === "comments" && (
-        <DataTable
-          columns={["用户名", "评论内容", "审核渠道", "提交时间", "状态"]}
-          rows={comments.map((row) => ({ ...row, 原始评论内容: row.评论内容, 状态: <StatusTag value={row.状态} /> }))}
-          selectable
-          batchActions={(selectedRows, clearSelection) => (
-            <button
-              type="button"
-              onClick={() => {
-                const selectedComments = new Set(selectedRows.map((row) => String(row.原始评论内容)));
-                setComments((list) => list.map((item) => (
-                  selectedComments.has(item.评论内容) ? { ...item, 状态: "审核通过" } : item
-                )));
-                clearSelection();
-              }}
-            >
-              批量通过
-            </button>
-          )}
-          actions={(row) => (
-            <ActionLinks
-              actions={["审核通过", "审核驳回"]}
-              disabledActions={String(comments.find((item) => item.评论内容 === String(row.原始评论内容))?.状态) === "待审核" ? [] : ["审核通过", "审核驳回"]}
-              onAction={(action) => {
-                const comment = comments.find((item) => item.评论内容 === String(row.原始评论内容));
-                if (!comment) return;
-                if (action === "审核驳回") {
-                  setRejectingComment(comment);
-                  setRejectOpinion("");
-                  return;
-                }
-                setComments((list) => list.map((item) => (
-                  item.评论内容 === comment.评论内容 ? { ...item, 状态: "审核通过" } : item
-                )));
-              }}
-            />
-          )}
-        />
-      )}
+      {tab === "comments" && <CommentQueue notify={notify} />}
       {tab === "scholars" && (
         <DataTable
           columns={["学者姓名", "机构", "职称", "手机号", "申请资料", "状态"]}
@@ -3786,55 +3957,6 @@ function AuditContent({ historyOpen, onOpenHistory, notify }: { historyOpen: boo
                 )}
               </div>
               <div className="modal-footer"><Button onClick={() => { setSelectedScholar(null); setSelectedScholarMaterial(null); }}>关闭</Button></div>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
-      {rejectingComment && createPortal(
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target !== event.currentTarget) return;
-            setRejectingComment(null);
-            setRejectOpinion("");
-          }}
-        >
-          <div className="modal comment-reject-modal" role="dialog" aria-modal="true" aria-label="审核驳回">
-            <ModalHeader
-              title="审核驳回"
-              close={() => {
-                setRejectingComment(null);
-                setRejectOpinion("");
-              }}
-            />
-            <div className="modal-form">
-              <div className="modal-form-body">
-                <ModalAlert tone="warning">驳回后该评论将不予展示，请填写驳回意见。</ModalAlert>
-                <FormField label="驳回意见" required>
-                  <textarea value={rejectOpinion} placeholder="请输入驳回意见" onChange={(event) => setRejectOpinion(event.target.value)} />
-                </FormField>
-              </div>
-              <div className="modal-footer">
-                <Button onClick={() => { setRejectingComment(null); setRejectOpinion(""); }}>取消</Button>
-                <Button
-                  variant="primary"
-                  disabled={!rejectOpinion.trim()}
-                  onClick={() => {
-                    const opinion = rejectOpinion.trim();
-                    if (!opinion) return;
-                    setComments((list) => list.map((item) => (
-                      item.评论内容 === rejectingComment.评论内容
-                        ? { ...item, 状态: "审核驳回", 驳回意见: opinion }
-                        : item
-                    )));
-                    setRejectingComment(null);
-                    setRejectOpinion("");
-                  }}
-                >
-                  确定
-                </Button>
-              </div>
             </div>
           </div>
         </div>,

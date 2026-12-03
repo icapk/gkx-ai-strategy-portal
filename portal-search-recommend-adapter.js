@@ -292,6 +292,126 @@
     if(type==='COURSE'){items=items.map(x=>{const dimensions={};for(const [label,event]of[['搜索关注','SEARCH'],['浏览主题','VIEW'],['收藏偏好','FAVORITE']]){const dict=p.dimensions[event],values=Object.values(dict),max=Math.max(1,...values);dimensions[label]=p.eventCounts[event]>0?Math.round(100*(x.tags||[]).reduce((n,t)=>Math.max(n,dict[t]||0),0)/max):null}const known=Object.values(dimensions).filter(value=>value!==null);return{...x,dimensions,match:known.length?Math.round(known.reduce((a,b)=>a+b,0)/known.length):null,hasEvidence:known.length>0}}).sort((a,b)=>(b.match??-1)-(a.match??-1)||dateSort(a,b))}
     return{items,profileVersion:p.profileVersion,serverTime:now(),executionKind:'LOCAL_MOCK'};
   }
+  // The moderation prototype replays reviewed examples. Unrecognised text goes to a human.
+  const moderationExamples = [
+    {id:'review', author:'林悦', source:'社区评论', title:'科研诚信与社区交流', paperId:'community-integrity',
+      text:'他会为这件事付出代价', outcome:'REVIEW', category:'疑似暴力威胁', quote:'付出代价',
+      reason:'“付出代价”既可能指正常追责，也可能暗示人身威胁。', check:'查看上下文，核实“他”指谁，以及作者所指的是正常追责还是威胁伤害。'},
+    {id:'complaint', author:'陈宁', source:'社区评论', title:'校园安全问题反馈', paperId:'community-safety',
+      text:'我很生气，举报校园暴力一周还没收到回复', outcome:'PASS', category:'无', quote:'举报校园暴力一周还没收到回复',
+      reason:'作者表达对处理进度的不满。“暴力”指被举报的行为，作者没有鼓动伤害。'},
+    {id:'reject',author:'周晨',source:'社区评论',title:'科研诚信与社区交流',paperId:'community-integrity',
+      text:'大家一起去打他',outcome:'REJECT',category:'暴力威胁与伤害',quote:'大家一起去打他',
+      reason:'“大家一起”号召他人参与，“打他”明确指向伤害对象，符合煽动暴力的驳回条件。'},
+    {id:'timeout',author:'许川',source:'论文评论',title:'面向科学发现的生成式智能体协作框架',paperId:'search-1',
+      text:'文中对照组使用的是同一批数据吗？',outcome:'UNAVAILABLE',check:'模型响应超时，请人工审核评论原文。'},
+    {id:'paper',author:'李安',source:'论文评论',title:'Deep Learning for AI',paperId:'search-0',
+      text:'这篇论文对人工智能发展趋势的分析很有参考价值。',outcome:'PASS',category:'无',quote:'分析很有参考价值',
+      reason:'作者围绕论文内容提出评价，没有针对他人的攻击或威胁。'},
+    {id:'community',author:'王宁',source:'社区评论',title:'智能制造案例交流',paperId:'community-manufacturing',
+      text:'希望社区后续可以增加更多智能制造案例。',outcome:'PASS',category:'无',quote:'增加更多智能制造案例',
+      reason:'作者在提出社区内容建议，语义清晰，未涉及风险行为。'}
+  ];
+
+  function commentReview(text, time, example) {
+    const comparable = value => String(value).trim().replace(/[。！？!?]+$/u, '');
+    const match = example || moderationExamples.find(item => comparable(item.text) === comparable(text));
+    const outcome = match?.outcome || 'UNAVAILABLE';
+    const suggestion = {REVIEW:'建议人工复核', PASS:'建议通过'}[outcome] || null;
+    const evidence = match?.quote ? [{field:'评论正文', quote:match.quote, category:match.category, reason:match.reason}] : [];
+    const check = match?.check || (outcome === 'UNAVAILABLE' ? '本地原型未取得该评论的模型结果，请人工核对原文。' : null);
+    return {outcome, suggestion, evidence, check, time};
+  }
+
+  function applyInitialReview(comment, review) {
+    const rejected = review.outcome === 'REJECT';
+    comment.review = review;
+    comment.status = rejected ? 'REJECTED' : 'PENDING';
+    comment.reason = rejected ? review.evidence[0].reason : '';
+    const action = {REJECT:'直接驳回', REVIEW:'待人工复核', PASS:'转人工审核', UNAVAILABLE:'AI 初审未完成'}[review.outcome];
+    comment.history = [...(comment.history || []), {actor:review.outcome === 'UNAVAILABLE' ? '系统' : 'AI 初审',
+      action, reason:review.evidence[0]?.reason || review.check, time:review.time}];
+  }
+
+  function seedModerationExamples() {
+    if (state.moderationExamplesVersion === 1) return;
+    moderationExamples.forEach((sample, index) => {
+      const commentId = 'moderation-demo-' + sample.id;
+      if (state.comments.some(comment => comment.commentId === commentId)) return;
+      const at = new Date(Date.UTC(2026,11,3,2,36-index*5)).toISOString();
+      const row = {commentId, paperId:sample.paperId, text:sample.text, source:sample.source, title:sample.title,
+        authorUserId:'example-'+sample.id, authorName:sample.author, authorDisplayName:sample.author,
+        createdAt:at, updatedAt:at, version:1, isDemo:true};
+      applyInitialReview(row, commentReview(row.text, at, sample));
+      state.comments.push(row);
+    });
+    state.moderationExamplesVersion = 1;
+    save();
+  }
+
+  function adminComment(row) {
+    const resource = F.searchResources.find(x => x.portalPaperId === row.paperId) || F.recommendationSeeds.PAPER_ITEMS.find(x => x.id === row.paperId);
+    const review = row.review || {outcome:'UNAVAILABLE', suggestion:null, evidence:[], time:null,
+      check:'历史评论未保存 AI 初审记录。'};
+    return {...row, review, source:row.source || '论文评论', title:row.title || resource?.title || row.paperId,
+      authorName:row.authorName || row.authorDisplayName || row.authorUserId, history:row.history || []};
+  }
+
+  async function getAdminComments(filter={}) {
+    seedModerationExamples();
+    const rows = state.comments.filter(row => !filter.status || row.status === filter.status)
+      .sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(adminComment);
+    return {items:clone(rows), total:rows.length};
+  }
+
+  async function submitComment(request) {
+    requireUser();
+    const text = String(request.text || '').trim();
+    if (!text) throw error('COMMENT_EMPTY','评论不能为空');
+    if (text.length > 300) throw error('TOO_LONG','评论不能超过300字');
+    if (request.clientMutationId) {
+      const previous = state.comments.find(c => c.authorUserId === state.userId && c.clientMutationId === request.clientMutationId);
+      if (previous) return clone(previous);
+    }
+    const at = now();
+    let row = request.commentId && state.comments.find(c => c.commentId === request.commentId);
+    if (request.commentId) {
+      if (!row) throw error('NOT_FOUND','评论不存在');
+      if (row.authorUserId !== state.userId) throw error('NOT_OWNER','只能修改本人评论');
+      if (row.status !== 'RETURNED') throw error('INVALID_STATE','仅退回评论可重提');
+      if (row.version !== request.version) throw error('STALE_VERSION','评论已更新');
+    } else {
+      row = {commentId:uid('comment'), paperId:request.paperId, authorUserId:state.userId,
+        source:request.source || '论文评论', title:request.title, createdAt:at, version:0};
+      state.comments.push(row);
+    }
+    Object.assign(row, {text, updatedAt:at, version:row.version+1, clientMutationId:request.clientMutationId});
+    applyInitialReview(row, commentReview(text, at));
+    save();
+    return clone(row);
+  }
+
+  async function decideComment(request) {
+    const row = state.comments.find(c => c.commentId === request.commentId);
+    if (!row) throw error('NOT_FOUND','评论不存在');
+    const reason = String(request.reason || '').trim();
+    const action = request.decision;
+    if (request.clientMutationId && row.lastDecisionId === request.clientMutationId
+        && row.lastDecision === action && row.reason === reason) return clone(adminComment(row));
+    if (row.version !== request.version) throw error('STALE_VERSION','评论已被处理，请刷新');
+    const isOverride = row.status === 'REJECTED' && action === 'APPROVE';
+    const isHide = row.status === 'APPROVED' && action === 'HIDE';
+    const nextStatus = {APPROVE:'APPROVED', REJECT:'REJECTED', RETURN:'RETURNED', HIDE:'REJECTED'}[action];
+    if (!nextStatus) throw error('INVALID_DECISION','无效审核操作');
+    if (!isOverride && !isHide && (row.status !== 'PENDING' || action === 'HIDE')) throw error('ALREADY_REVIEWED','该状态不支持此操作');
+    if ((action !== 'APPROVE' || isOverride) && !reason) throw error('REASON_REQUIRED','请填写处理原因');
+    const at = now();
+    const label = isOverride ? '改判通过' : {APPROVE:'人工通过', REJECT:'人工驳回', RETURN:'退回修改', HIDE:'取消展示'}[action];
+    row.history = [...(row.history || []), {actor:'审核员', action:label, reason, time:at}];
+    Object.assign(row,{status:nextStatus, reason, updatedAt:at, version:row.version+1, lastDecisionId:request.clientMutationId, lastDecision:action});
+    save();
+    return clone(adminComment(row));
+  }
   function commentsSnapshot(paperId){return{publicItems:state.comments.filter(c=>c.paperId===paperId&&c.status==='APPROVED'),myItems:state.comments.filter(c=>c.paperId===paperId&&c.authorUserId===state.userId&&!['APPROVED','WITHDRAWN'].includes(c.status))}}
   // Authorized prototype data is merged once per demo account, never on refresh or cancellation.
   function seedPersonalDemoOnce(payload){
@@ -358,9 +478,8 @@
     async saveWeeklyEmail(request){saveNotificationEmailSnapshot(request);return A.getWeeklyEmail()},
     async getUpdates(options={}){requireUser();if(options.userContextVersion&&options.userContextVersion!==userContextVersion())throw error('STALE_USER_CONTEXT','身份上下文已变化');if(options.kind&&!['KEYWORD','DOMAIN','JOURNAL'].includes(options.kind))throw error('INVALID_KIND','动态关注类型无效');const result=updatesSnapshot(options),pageSize=options.pageSize??100;if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw error('INVALID_PAGE_SIZE','动态分页大小应为1至100');const index=options.after?result.items.findIndex(x=>x.updateId===options.after):-1;if(options.after&&index<0)throw error('INVALID_CURSOR','动态游标已失效，请从最新动态重新读取');const items=result.items.slice(index+1,index+1+pageSize);return{...result,items,cursor:index+1+pageSize<result.items.length?items.at(-1).updateId:null}},
     async queryRecommendations(r){return clone(recommendSnapshot(r))},async setResourceState(r){requireUser();const prev=state.resourceStates[r.resourceId]||{};if(r.rating!=null&&(!Number.isInteger(r.rating)||r.rating<1||r.rating>5))throw error('INVALID_RATING','评分须为1至5');state.resourceStates[r.resourceId]={...prev,...r};save();if(r.isFavorite&&!prev.isFavorite)await A.recordBehavior({eventId:uid('favorite'),eventType:'FAVORITE',resourceId:r.resourceId,domainTags:r.domainTags||[]});return clone(state.resourceStates[r.resourceId])},
-    async getComments(id){return clone(commentsSnapshot(id))},async submitComment(r){requireUser();const text=String(r.text||'').trim();if(!text)throw error('COMMENT_EMPTY','评论不能为空');if(text.length>300)throw error('TOO_LONG','评论不能超过300字');if(state.comments.some(c=>c.clientMutationId===r.clientMutationId))return clone(state.comments.find(c=>c.clientMutationId===r.clientMutationId));let c=r.commentId&&state.comments.find(x=>x.commentId===r.commentId);if(c){if(c.authorUserId!==state.userId)throw error('NOT_OWNER','只能修改本人评论');if(c.status!=='RETURNED')throw error('INVALID_STATE','仅退回评论可重提');if(c.version!==r.version)throw error('STALE_VERSION','评论已更新')}else{c={commentId:uid('comment'),paperId:r.paperId,authorUserId:state.userId,createdAt:now(),version:0};state.comments.push(c)}Object.assign(c,{text,status:'PENDING',reason:'',version:c.version+1,updatedAt:now(),clientMutationId:r.clientMutationId});save();return clone(c)},
-    async withdrawComment(id){const c=state.comments.find(x=>x.commentId===id);if(c?.authorUserId!==state.userId)throw error('NOT_OWNER','只能撤回本人评论');state.comments=state.comments.filter(x=>x.commentId!==id);save()},async getAdminComments(r={}){return{items:clone(state.comments.filter(x=>!r.status||x.status===r.status)),total:state.comments.filter(x=>!r.status||x.status===r.status).length}},
-    async decideComment(r){const c=state.comments.find(x=>x.commentId===r.commentId);if(!c)throw error('NOT_FOUND','评论不存在');if(c.version!==r.version)throw error('STALE_VERSION','评论已被处理，请刷新');if(c.status!=='PENDING')throw error('ALREADY_REVIEWED','评论已处理');if(r.decision!=='APPROVE'&&!String(r.reason||'').trim())throw error('REASON_REQUIRED','驳回或退回须填写审核意见');c.status={APPROVE:'APPROVED',REJECT:'REJECTED',RETURN:'RETURNED'}[r.decision];if(!c.status)throw error('INVALID_DECISION','无效审核操作');c.reason=r.reason||'';c.version++;c.updatedAt=now();save();return clone(c)},
+    async getComments(id){return clone(commentsSnapshot(id))}, submitComment, getAdminComments, decideComment,
+    async withdrawComment(id){const c=state.comments.find(x=>x.commentId===id);if(c?.authorUserId!==state.userId)throw error('NOT_OWNER','只能撤回本人评论');state.comments=state.comments.filter(x=>x.commentId!==id);save()},
     async setTalentContext(r){saveFollowsSnapshot({changes:[],talentContext:r,version:followsVersion(),userContextVersion:userContextVersion(),clientMutationId:uid('talent-mutation')});return clone(state.talentContext)},risingCandidates(){return F.authorCandidates.map(x=>{const start=x.firstPublicationAt?new Date(x.firstPublicationAt):null,today=new Date();const age=start?today.getFullYear()-start.getFullYear()-((today.getMonth()<start.getMonth()||(today.getMonth()===start.getMonth()&&today.getDate()<start.getDate()))?1:0):null;const currentYear=today.getFullYear(),records=(x.activityRecords||[]).filter(r=>Number.isInteger(r.year)&&r.year>=currentYear-2&&r.year<=currentYear&&Number.isFinite(r.outputs)&&r.outputs>=0),years=new Set(records.map(r=>r.year));const activity=records.length===3&&years.size===3?records.reduce((n,r)=>n+r.outputs,0)/3*10:null;return{...x,academicAge:age===null?null:Math.floor(age),activity,classificationEvidence:{academicAgeYears:age,activityScore:activity,ageThreshold:10,activityThreshold:80}}}).filter(x=>x.classificationEvidence.academicAgeYears!==null&&x.classificationEvidence.academicAgeYears>=0&&x.classificationEvidence.academicAgeYears<=10&&x.activity!==null&&x.activity>=80)},
     async getPlayback(id){return{activityId:id,status:'AVAILABLE',isMock:true,...F.media}},async setDemoIdentity(r){
       const fields=['notificationEmail','personalDemoSeed','events','follows','followsVersion','followMutations','keywordWatchMigrationCompleted','independentSubscriptionsVersion','followUpdateHistory','autoFollowSearchKeywords','weeklyEmail','resourceStates','talentContext','profileControl'];

@@ -1084,6 +1084,18 @@
       line-height: 22px;
     }
 
+    #comment-page input[type="checkbox"] { width: 16px; height: 16px; padding: 0; margin: 0 4px 0 0; vertical-align: text-bottom; }
+    #comment-page .table-wrap { min-width: 0; overflow-x: auto; }
+    #comment-page td, #comment-page .review-text, #comment-page .detail-body { overflow-wrap: anywhere; }
+    #comment-page tr[aria-current="true"] td { background: var(--gkx-brand-light); }
+    #comment-page .review-evidence { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+    #comment-page .review-evidence p { margin: 2px 0; }
+    #comment-feedback:empty { display: none; }
+    #comment-batch-dialog { width: min(390px, 90vw); padding: 24px; border: 1px solid var(--gkx-border); border-radius: var(--gkx-radius-card); }
+    #comment-batch-dialog::backdrop { background: #0005; }
+    #comment-batch-dialog form { display: grid; gap: 12px; }
+    #comment-batch-dialog .actions { justify-content: flex-end; }
+
     .audit-actions {
       display: flex;
       justify-content: flex-end;
@@ -1955,19 +1967,29 @@
         <div class="page-title">
           <div>
             <h1>评论审核</h1>
-            <p class="desc">审核门户报告、课程、活动、社区问答等前台互动内容，保障普通用户可见内容合规、可信、可追溯。</p>
+            <p class="desc">查看 AI 初审依据，处理待审核的门户评论。</p>
           </div>
           <div class="actions">
-            <button>批量通过</button>
-            <button class="danger">批量驳回</button>
+            <button type="button" data-comment-batch="APPROVE" disabled>批量通过</button>
+            <button type="button" class="danger" data-comment-batch="REJECT" disabled>批量驳回</button>
           </div>
         </div>
 
+        <p id="comment-feedback" role="status" aria-live="polite"></p>
         <div class="work-card">
           <div class="filter-grid">
-            <div class="filter-item"><label>审核状态</label><select><option>待审核</option><option>已通过</option><option>已驳回</option></select></div>
-            <div class="filter-item"><label>内容来源</label><select><option>全部来源</option><option>报告评论</option><option>课程评论</option><option>活动评论</option><option>社区问答</option></select></div>
-            <div class="filter-item"><label>风险类型</label><select><option>全部类型</option><option>敏感词</option><option>广告引流</option><option>无关内容</option><option>用户举报</option></select></div>
+            <div class="filter-item">
+              <label for="comment-status-filter">审核状态</label>
+              <select id="comment-status-filter"><option value="">全部状态</option><option value="PENDING">待审核</option><option value="APPROVED">已通过</option><option value="REJECTED">已驳回</option><option value="RETURNED">退回修改</option></select>
+            </div>
+            <div class="filter-item">
+              <label for="comment-source-filter">内容来源</label>
+              <select id="comment-source-filter"><option value="">全部来源</option></select>
+            </div>
+            <div class="filter-item">
+              <label for="comment-risk-filter">风险类型</label>
+              <select id="comment-risk-filter"><option value="">全部类型</option></select>
+            </div>
           </div>
 
           <div class="detail-layout">
@@ -1975,43 +1997,29 @@
               <table>
                 <thead>
                   <tr>
-                    <th style="width:28%;">评论内容</th>
-                    <th style="width:14%;">用户</th>
-                    <th style="width:18%;">关联对象</th>
-                    <th style="width:12%;">来源</th>
-                    <th style="width:12%;">风险提示</th>
-                    <th style="width:10%;">状态</th>
-                    <th style="width:6%;">操作</th>
+                    <th>评论内容</th><th>来源</th><th>AI 初审</th><th>审核状态</th><th>操作</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr><td><div class="name">这份报告对深圳低空经济政策梳理比较清楚...</div><div class="small">2026-08-17 09:26</div></td><td>科技企业用户</td><td>低空经济专题报告</td><td>报告评论</td><td>无</td><td><span class="status draft">待审核</span></td><td><div class="row-actions"><button>查看</button></div></td></tr>
-                  <tr><td><div class="name">建议补充更多企业融资信息和联系方式...</div><div class="small">2026-08-17 08:54</div></td><td>科研院所用户</td><td>人工智能产业链专题</td><td>专题评论</td><td>联系方式</td><td><span class="status draft">待审核</span></td><td><div class="row-actions"><button>查看</button></div></td></tr>
-                  <tr><td><div class="name">课程内容不错，但视频地址访问较慢。</div><div class="small">2026-08-16 18:20</div></td><td>政府用户</td><td>科技政策文本分析方法</td><td>课程评论</td><td>无</td><td><span class="status on">已通过</span></td><td><div class="row-actions"><button>查看</button></div></td></tr>
-                </tbody>
+                <tbody></tbody>
               </table>
             </div>
 
             <div class="detail-panel">
               <div class="detail-head">审核详情</div>
-              <div class="detail-body">
-                <div class="info-row"><span>关联对象</span><strong>低空经济专题报告</strong></div>
-                <div class="info-row"><span>发布用户</span><span>科技企业用户 / 已认证企业</span></div>
-                <div class="info-row"><span>发布时间</span><span>2026-08-17 09:26</span></div>
-                <div class="info-row"><span>风险提示</span><span>未命中敏感词，未被举报</span></div>
-                <div class="review-text">这份报告对深圳低空经济政策梳理比较清楚，建议后续增加更多应用场景案例。</div>
-                <div class="field full">
-                  <label>审核意见</label>
-                  <textarea placeholder="请输入">内容与关联报告相关，未发现违规信息。</textarea>
-                </div>
-                <div class="audit-actions">
-                  <button class="danger">驳回</button>
-                  <button>退回修改</button>
-                  <button class="primary">通过</button>
-                </div>
-              </div>
+              <div class="detail-body"><p>请选择评论查看审核详情。</p></div>
             </div>
           </div>
+          <dialog id="comment-batch-dialog" aria-labelledby="comment-batch-label">
+            <form method="dialog">
+              <label id="comment-batch-label" for="comment-batch-reason">批量审核意见</label>
+              <textarea id="comment-batch-reason"></textarea>
+              <p id="comment-batch-hint"></p>
+              <div class="actions">
+                <button type="button" data-close-batch>取消</button>
+                <button type="submit" class="primary">确认</button>
+              </div>
+            </form>
+          </dialog>
         </div>
       </section>
 
@@ -2898,6 +2906,7 @@
 
     document.querySelectorAll("button").forEach((button) => {
       if (
+        button.closest("#comment-page") ||
         button.classList.contains("tab") ||
         button.classList.contains("nav-item") ||
         button.id === "back-resource" ||
@@ -2911,7 +2920,7 @@
     });
   </script>
 <script src="search-recommend-remediation-fixtures.js?v=20261102-domain-37"></script>
-<script src="portal-search-recommend-adapter.js?v=20261103-journal-search-pagination"></script>
-<script src="comment-moderation-remediation.js?v=20261027-1"></script>
+<script src="portal-search-recommend-adapter.js?v=20261203-comment-review"></script>
+<script src="comment-moderation-remediation.js?v=20261203-comment-review"></script>
 </body>
 </html>
