@@ -447,7 +447,7 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
 .portal-search-page .is-keyword-results .portal-paper-original-action.is-full-text {
   --paper-action-hover: transparent;
   --paper-action-pressed: transparent;
-  color: #0e4fac;
+  color: var(--portal-search-blue);
   font-weight: 500;
 }
 .portal-search-page .is-keyword-results .portal-paper-original-action.is-full-text:is(:hover, :focus-visible) {
