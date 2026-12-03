@@ -420,9 +420,12 @@
     drawerElement = node;
     if (!mobile || reduced.matches || (!open && !wasOpen)) return;
     if (!open) node.classList.add("is-closing");
+    const keyword = node.parentElement.classList.contains("is-keyword-results");
+    const closed = keyword ? "translateY(100%)" : "translateX(-12px)";
+    const closing = keyword ? closed : "translateX(-8px)";
     const animation = node.animate(open
-      ? [{ opacity: 0, transform: "translateX(-12px)" }, { opacity: 1, transform: "none" }]
-      : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-8px)" }],
+      ? [{ opacity: keyword ? 1 : 0, transform: closed }, { opacity: 1, transform: "none" }]
+      : [{ opacity: 1, transform: "none" }, { opacity: keyword ? 1 : 0, transform: closing }],
       { duration: open ? 220 : 180, easing: ease, fill: "backwards" });
     drawerAnimation = animation;
     animation.finished.then(() => {

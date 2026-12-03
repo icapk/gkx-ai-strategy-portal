@@ -2955,7 +2955,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-paper-source-links">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-keyword-paper-source-labels">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -4744,6 +4744,10 @@
               <p class="portal-filters-empty" id="portalFiltersEmpty">选择论文、专利、学者或报告，可使用二次筛选。</p>
               <form id="portalSearchFilters"></form>
             </div>
+            <div class="portal-keyword-filter-footer" hidden>
+              <button id="portalKeywordFilterApply" type="submit" form="portalSearchFilters">查询</button>
+              <button id="portalKeywordFilterReset" type="button">重置</button>
+            </div>
           </aside>
           <button class="portal-filter-backdrop" id="portalFilterBackdrop" type="button" aria-label="点击遮罩关闭筛选" hidden></button>
           <div class="portal-search-results" data-node-id="1246:883">
@@ -4769,6 +4773,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
                     <span>筛选</span><b id="portalActiveFilterCount" hidden>0</b>
                   </button>
+                  <p class="portal-keyword-result-count" id="portalKeywordResultCount" hidden>0 条结果</p>
                   <details class="portal-result-sort-menu"><summary title="调整结果排序"><h2 id="portalSearchResultCount">0 条结果</h2></summary><label class="portal-sort-control"><span>排序</span><select class="portal-search-sort" id="portalSearchSort"><option value="relevance">综合相关性</option><option value="latest">最新发布</option><option value="title">标题排序</option></select></label></details>
                 </div>
               </div>
@@ -5330,7 +5335,7 @@
   <script src="personal-resource-catalog.js?v=20261031-entry-fix"></script>
   <script src="personal-data-demo.js?v=20261031-entry-fix"></script>
   <script defer src="assets/vendor/gsap-3.15.0.min.js"></script>
-  <script src="search-results-motion.js?v=20261031-motion-2"></script>
+  <script src="search-results-motion.js?v=20261203-keyword-filter-sheet"></script>
   <script src="home-content-20261031.js?v=20261031-portal-release-2"></script>
   <script src="home-loop-motion.js?v=20261201-single-play"></script>
   <script src="assets/vendor/portal-arco-search.js?v=20261104-ai-original-presentation"></script>
@@ -5555,6 +5560,7 @@
       const portalMessageNextPage = document.getElementById("portalMessageNextPage");
       const portalResultSearchForm = document.getElementById("portalResultSearchForm");
       const portalResultSearchInput = document.getElementById("portalResultSearchInput");
+      const portalResultSubmit = portalResultSearchForm.querySelector("button[type=submit]");
       const portalSearchFeedback = document.getElementById("portalSearchFeedback");
       const portalSearchModes = document.getElementById("portalSearchModes");
       const portalSearchTypeTabs = document.getElementById("portalSearchTypeTabs");
@@ -5565,11 +5571,20 @@
       const portalSearchResultList = document.getElementById("portalSearchResultList");
       const portalConferenceCombined = document.getElementById("portalConferenceCombined");
       const portalSearchResultCount = document.getElementById("portalSearchResultCount");
+      const portalKeywordResultCount = document.getElementById("portalKeywordResultCount");
+      const portalResultSortMenu = portalSearchSort.closest("details");
       const portalSearchResultRange = document.getElementById("portalSearchResultRange");
       const portalSearchPagination = document.getElementById("portalSearchPagination");
       const portalSearchEmpty = document.getElementById("portalSearchEmpty");
       const portalEmptyReset = document.getElementById("portalEmptyReset");
       const portalSearchSidebar = document.getElementById("portalSearchSidebar");
+      const portalSearchLayout = portalSearchSidebar.parentElement;
+      const portalSearchResults = portalSearchLayout.querySelector(".portal-search-results");
+      const portalResultsHeader = portalSearchResults.querySelector(".portal-results-header");
+      const portalKeywordFilterApply = document.getElementById("portalKeywordFilterApply");
+      const portalKeywordFilterReset = document.getElementById("portalKeywordFilterReset");
+      const portalKeywordFilterFooter = portalKeywordFilterApply.parentElement;
+      const mobileKeywordLayout = window.matchMedia("(max-width: 720px)");
       const portalMobileFilterToggle = document.getElementById("portalMobileFilterToggle");
       const portalFilterClose = document.getElementById("portalFilterClose");
       const portalFilterBackdrop = document.getElementById("portalFilterBackdrop");
@@ -5719,6 +5734,7 @@
       let recommendationBatch = 0;
       let activeSearchType = "全部";
       const sidebarFilterStates = new Map();
+      let keywordFilterDraft = null;
       let activeHeroSearchMode = "keyword";
       let activeHeroExperience = "classic";
       let activeV2HeroMode = "search";
@@ -7301,7 +7317,9 @@
         const splitPapers = usesPaperChannels();
         if (splitPapers && type === "论文") type = "中文论文";
         if (!splitPapers && paperChannels.has(type)) type = "论文";
-        activeSearchType = tabs.some((tab) => tab.dataset.searchType === type) ? type : "全部";
+        const nextType = tabs.some((tab) => tab.dataset.searchType === type) ? type : "全部";
+        if (keywordFilterDraft && nextType !== activeSearchType) setFilterDrawer(false, false);
+        activeSearchType = nextType;
         tabs.forEach((tab) => {
           const active = tab.dataset.searchType === activeSearchType;
           const label = tab.dataset.searchType;
@@ -8223,11 +8241,27 @@
         return activeSearchType === "报告" && sidebarValues().resourceScope === "全文检索";
       }
 
+      function appliedSidebarFormData() {
+        if (!keywordFilterDraft) return new FormData(portalSearchFilters);
+        const data = new FormData();
+        for (const [name, value] of Object.entries(sidebarValues())) {
+          for (const entry of Array.isArray(value) ? value : [value ?? ""]) data.append(name, entry);
+        }
+        return data;
+      }
+
       function updateSidebarControls() {
         const researchOptions = [...new Set(["人工智能", "信息检索", "先进材料", "生命科学", ...SEARCH_ITEMS.filter(item => item.type === "人才").flatMap(item => item.tags)])];
         const resetDisabled = getActiveFilterDescriptors().length === 0;
-        window.PortalSearchControls?.updateSidebar({ type: sidebarResourceType(), values: sidebarValues(), researchOptions, resetDisabled });
+        const appliedValues = sidebarValues();
+        const values = keywordFilterDraft || appliedValues;
+        window.PortalSearchControls?.updateSidebar({ type: sidebarResourceType(), values, researchOptions, resetDisabled });
         portalEmptyReset.disabled = resetDisabled;
+        portalKeywordFilterReset.disabled = !keywordFilterDraft || getActiveFilterDescriptors(values).length === 0;
+        portalKeywordFilterApply.disabled = !keywordFilterDraft || !Object.entries(appliedValues).some(([key, applied]) => {
+          const draft = keywordFilterDraft[key];
+          return Array.isArray(applied) ? applied.length !== draft.length || applied.some(value => !draft.includes(value)) : draft !== applied;
+        });
       }
 
       function syncSidebarUrl() {
@@ -8253,9 +8287,21 @@
 
       function updateSecondaryFilterVisibility() {
         const hasFilters = sidebarSchema().length > 0;
+        const keyword = activeSearchMode === "关键词";
+        const headerContainer = keyword ? portalSearchLayout : portalSearchResults;
+        if (portalResultsHeader.parentElement !== headerContainer) {
+          if (portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
+          headerContainer.prepend(portalResultsHeader);
+        }
+        portalSearchLayout.classList.toggle("is-keyword-results", keyword);
+        if (keyword && !hasFilters && portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
+        portalSearchSidebar.hidden = keyword && !hasFilters;
+        portalMobileFilterToggle.hidden = portalSearchSidebar.hidden;
         portalSearchSidebar.dataset.empty = String(!hasFilters);
-        const empty = document.getElementById("portalFiltersEmpty");
-        empty.hidden = hasFilters;
+        document.getElementById("portalFiltersEmpty").hidden = hasFilters;
+        portalKeywordFilterFooter.hidden = !keyword;
+        portalResultSortMenu.hidden = keyword;
+        portalKeywordResultCount.hidden = !keyword;
         updateSidebarControls();
         syncSidebarUrl();
       }
@@ -8271,7 +8317,14 @@
         resultExpansionGroups.forEach((key) => (suggestions[key] || []).forEach((term) => activeExpansionTerms.add(term)));
       }
 
+      function updateResultSubmitState() {
+        const emptyKeyword = activeSearchMode === "关键词" && !portalResultSearchInput.value.trim();
+        portalResultSubmit.disabled = emptyKeyword || portalResultSubmit.hasAttribute("aria-busy");
+        if (emptyKeyword && portalSearchFeedback.classList.contains("is-error")) setPortalSearchFeedback("");
+      }
+
       function renderResultQueryControls() {
+        updateResultSubmitState();
         const association = activeSearchMode === "关联";
         const ai = activeSearchMode === "AI 搜索";
         searchResultsPage.classList.toggle("is-ai", ai);
@@ -8361,8 +8414,7 @@
         window.PortalSearchControls?.updatePreferences({ enabled: compactAssociationPreferences.enabled });
       }
 
-      function getActiveFilterDescriptors() {
-        const values = sidebarValues();
+      function getActiveFilterDescriptors(values = sidebarValues()) {
         return sidebarSchema().flatMap(group => group.fields).flatMap(field => {
           const value = values[field.key];
           if (field.kind === "checkbox") return value.map(selected => {
@@ -8400,15 +8452,19 @@
         syncSidebarUrl();
       }
 
-      function setFilterDrawer(open) {
+      function setFilterDrawer(open, restoreFocus = true) {
+        if (open && portalSearchSidebar.hidden) return;
         const wasOpen = portalSearchSidebar.classList.contains("is-open");
+        if (open && !wasOpen && activeSearchMode === "关键词") keywordFilterDraft = structuredClone(sidebarValues());
+        if (!open) keywordFilterDraft = null;
         portalSearchSidebar.classList.toggle("is-open", open);
         portalFilterBackdrop.hidden = !open;
         portalMobileFilterToggle.setAttribute("aria-expanded", String(open));
         document.body.classList.toggle("has-filter-drawer", open);
         window.PortalSearchMotion?.drawerState(portalSearchSidebar, open, wasOpen);
+        if (activeSearchMode === "关键词") updateSidebarControls();
         if (open) portalFilterClose.focus();
-        else portalMobileFilterToggle.focus();
+        else if (restoreFocus) portalMobileFilterToggle.focus();
       }
 
       function updateAssociationDetailsDisclosure() {
@@ -8501,7 +8557,7 @@
         const rawQuery = portalResultSearchInput.value.trim();
         if (!rawQuery && (isReportFulltext() || activeSearchMode === "关联")) return [];
         const query = rawQuery.toLocaleLowerCase("zh-CN");
-        const filterValues = new FormData(portalSearchFilters);
+        const filterValues = appliedSidebarFormData();
         const matchMode = String(filterValues.get("matchMode") || "智能匹配");
         const originalTerms = (activeSearchMode === "关键词" && matchMode !== "精确匹配"
           ? normalizeKeywordMatchMode(query)
@@ -8592,9 +8648,10 @@
           return queryMatch && typeMatch && accessMatch && scopeMatch && timeMatch && reportTypeMatch && disciplineMatch && sourceMatch && secondaryMatch && associationScopeMatch && adoptedMatch && userModelMatch;
         });
 
-        if (portalSearchSort.value === "latest") {
+        const resultSort = activeSearchMode === "关键词" ? "relevance" : portalSearchSort.value;
+        if (resultSort === "latest") {
           items = items.sort((a, b) => b.date.localeCompare(a.date));
-        } else if (portalSearchSort.value === "title") {
+        } else if (resultSort === "title") {
           items = items.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
         } else if (activeSearchMode === "关联") {
           items = items.sort((a, b) => getAssociationProfile(b, rawQuery).score - getAssociationProfile(a, rawQuery).score || compactAssociationInterestScore(b) - compactAssociationInterestScore(a));
@@ -8618,18 +8675,22 @@
         const sourceLinks = [...new Set(suppliedLinks.map(paperWebUrl).filter(Boolean))];
         if (!fullText && !sourceLinks.length) return "";
 
-        const actionLink = (label, url) => `<a class="portal-paper-original-action" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+        const actionLink = (label, url, modifier = "") => `<a class="portal-paper-original-action${modifier ? ` ${modifier}` : ""}" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
         const menuId = `portal-paper-sources-${itemIndex}`;
         let sourceAction = "";
         if (sourceLinks.length === 1) {
           sourceAction = actionLink("原文链接", sourceLinks[0]);
         } else if (sourceLinks.length > 1) {
-          const links = sourceLinks.map(url => `<li><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a></li>`).join("");
+          const ordinals = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+          const links = sourceLinks.map((url, index) => {
+            const label = activeSearchMode === "关键词" ? `链接${ordinals[index] ?? index + 1}` : escapeHtml(url);
+            return `<li><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a></li>`;
+          }).join("");
           sourceAction = `
             <button class="portal-paper-original-action" type="button" popovertarget="${menuId}">原文链接</button>
             <ul class="portal-paper-source-popover" id="${menuId}" popover aria-label="${escapeHtml(item.title)}的原文链接">${links}</ul>`;
         }
-        return `<div class="portal-paper-original-actions">${fullText ? actionLink("查看原文", fullText) : ""}${sourceAction}</div>`;
+        return `<div class="portal-paper-original-actions">${fullText ? actionLink("查看原文", fullText, "is-full-text") : ""}${sourceAction}</div>`;
       }
 
       function createSearchResultCard(item, index) {
@@ -8765,7 +8826,7 @@
         const contentSnapshot = window.PortalSearchMotion?.prepareResults();
         updateSidebarControls();
         syncResultExpansionTerms();
-        const viewportKey = JSON.stringify([portalResultSearchInput.value, activeSearchMode, activeSearchType, activeSearchPage, portalSearchSort.value, [...new FormData(portalSearchFilters)], [...activeExpansionTerms]]);
+        const viewportKey = JSON.stringify([portalResultSearchInput.value, activeSearchMode, activeSearchType, activeSearchPage, portalSearchSort.value, [...appliedSidebarFormData()], [...activeExpansionTerms]]);
         const resultsChanged = viewportKey !== previousResultViewportKey;
         previousResultViewportKey = viewportKey;
         const items = getFilteredSearchItems();
@@ -8777,7 +8838,8 @@
         activeSearchPage = Math.min(activeSearchPage, totalPages);
         const start = (activeSearchPage - 1) * SEARCH_PAGE_SIZE;
         const visibleItems = items.slice(start, start + SEARCH_PAGE_SIZE);
-        portalSearchResultCount.innerHTML = `<strong>${items.length}</strong> 条结果`;
+        const resultCount = activeSearchMode === "关键词" ? portalKeywordResultCount : portalSearchResultCount;
+        resultCount.innerHTML = `<strong>${items.length}</strong> 条结果`;
         portalSearchResultRange.textContent = items.length
           ? `当前显示第 ${start + 1}–${start + visibleItems.length} 条 · ${activeSearchType === "全部" ? "全部资源" : activeSearchType}`
           : `当前条件下没有${activeSearchType === "全部" ? "" : activeSearchType}结果`;
@@ -9246,6 +9308,11 @@
         onFilterRemove: clearFilterDescriptor,
         onFiltersClear: resetSidebarFilters,
         onSidebarChange(key, value) {
+          if (keywordFilterDraft) {
+            keywordFilterDraft[key] = value;
+            updateSidebarControls();
+            return;
+          }
           sidebarValues()[key] = value;
           activeSearchPage = 1;
           renderSearchResults();
@@ -9264,7 +9331,7 @@
           if (page === activeSearchPage) return;
           activeSearchPage = page;
           renderSearchResults();
-          document.querySelector(".portal-search-results").scrollIntoView({
+          (activeSearchMode === "关键词" ? portalSearchLayout : portalSearchResults).scrollIntoView({
             block: "start", behavior: reduceCarouselMotion.matches ? "auto" : "smooth"
           });
         },
@@ -9598,23 +9665,22 @@
       portalResultSearchForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const query = portalResultSearchInput.value.trim();
+        if (portalResultSubmit.disabled || (!query && activeSearchMode === "关键词")) return;
         if (!query || !isUsableSearchQuery(query)) {
           setPortalSearchFeedback(query ? "检索提问需包含文字或数字，请修改后重试。" : "请输入要检索的研究主题、问题、成果或专家名称。", "error");
           portalResultSearchInput.focus();
           return;
         }
-        const submitButton = portalResultSearchForm.querySelector("button[type='submit']");
-        if (submitButton.disabled) return;
-        submitButton.disabled = true;
-        submitButton.setAttribute("aria-busy", "true");
-        submitButton.setAttribute("aria-label", activeSearchMode === "关联" ? "知识检索中" : "检索中");
+        portalResultSubmit.disabled = true;
+        portalResultSubmit.setAttribute("aria-busy", "true");
+        portalResultSubmit.setAttribute("aria-label", activeSearchMode === "关联" ? "知识检索中" : "检索中");
         portalSearchResultList.setAttribute("aria-busy", "true");
         setPortalSearchFeedback(activeSearchMode === "关联" ? "正在预处理提问并检索原型知识库……" : "正在检索……", "loading");
         window.setTimeout(() => {
           performSearch(query);
-          submitButton.disabled = false;
-          submitButton.removeAttribute("aria-busy");
-          submitButton.setAttribute("aria-label", "搜索");
+          portalResultSubmit.removeAttribute("aria-busy");
+          portalResultSubmit.setAttribute("aria-label", "搜索");
+          updateResultSubmitState();
         }, reduceCarouselMotion.matches ? 0 : 260);
       });
       portalSearchModes.addEventListener("click", (event) => {
@@ -9852,7 +9918,19 @@
         activeSearchPage = 1;
         renderSearchResults();
       });
-      portalSearchFilters.addEventListener("submit", event => event.preventDefault());
+      portalSearchFilters.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!keywordFilterDraft || portalKeywordFilterApply.disabled) return;
+        sidebarFilterStates.set(activeSearchType, keywordFilterDraft);
+        activeSearchPage = 1;
+        setFilterDrawer(false);
+        renderSearchResults();
+      });
+      portalKeywordFilterReset.addEventListener("click", () => {
+        if (!keywordFilterDraft) return;
+        keywordFilterDraft = sidebarDefaults();
+        updateSidebarControls();
+      });
       portalSearchReset.addEventListener("click", resetSidebarFilters);
       portalEmptyReset.addEventListener("click", () => portalSearchReset.click());
       portalMobileFilterToggle.addEventListener("click", () => setFilterDrawer(true));
@@ -10878,7 +10956,9 @@
       window.addEventListener("resize", () => {
         closeSearchPanel();
         closeUtilityMenu();
-        if (!window.matchMedia("(max-width: 860px)").matches && portalSearchSidebar.classList.contains("is-open")) {
+        if (activeSearchMode === "关键词" && !mobileKeywordLayout.matches && portalSearchSidebar.classList.contains("is-open")) {
+          setFilterDrawer(false, false);
+        } else if (!window.matchMedia("(max-width: 860px)").matches && portalSearchSidebar.classList.contains("is-open")) {
           portalSearchSidebar.classList.remove("is-open");
           portalFilterBackdrop.hidden = true;
           portalMobileFilterToggle.setAttribute("aria-expanded", "false");
