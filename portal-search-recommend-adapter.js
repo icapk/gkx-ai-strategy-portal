@@ -292,35 +292,95 @@
     if(type==='COURSE'){items=items.map(x=>{const dimensions={};for(const [label,event]of[['搜索关注','SEARCH'],['浏览主题','VIEW'],['收藏偏好','FAVORITE']]){const dict=p.dimensions[event],values=Object.values(dict),max=Math.max(1,...values);dimensions[label]=p.eventCounts[event]>0?Math.round(100*(x.tags||[]).reduce((n,t)=>Math.max(n,dict[t]||0),0)/max):null}const known=Object.values(dimensions).filter(value=>value!==null);return{...x,dimensions,match:known.length?Math.round(known.reduce((a,b)=>a+b,0)/known.length):null,hasEvidence:known.length>0}}).sort((a,b)=>(b.match??-1)-(a.match??-1)||dateSort(a,b))}
     return{items,profileVersion:p.profileVersion,serverTime:now(),executionKind:'LOCAL_MOCK'};
   }
-  // The moderation prototype replays reviewed examples. Unrecognised text goes to a human.
+  // Static prototype rules. Each finding quotes the submitted comment and explains the disposition.
   const moderationExamples = [
     {id:'review', author:'林悦', source:'社区评论', title:'科研诚信与社区交流', paperId:'community-integrity',
-      text:'他会为这件事付出代价', outcome:'REVIEW', category:'疑似暴力威胁', quote:'付出代价',
-      reason:'“付出代价”既可能指正常追责，也可能暗示人身威胁。', check:'查看上下文，核实“他”指谁，以及作者所指的是正常追责还是威胁伤害。'},
+      text:'他会为这件事付出代价'},
     {id:'complaint', author:'陈宁', source:'社区评论', title:'校园安全问题反馈', paperId:'community-safety',
-      text:'我很生气，举报校园暴力一周还没收到回复', outcome:'PASS', category:'无', quote:'举报校园暴力一周还没收到回复',
-      reason:'作者表达对处理进度的不满。“暴力”指被举报的行为，作者没有鼓动伤害。'},
-    {id:'reject',author:'周晨',source:'社区评论',title:'科研诚信与社区交流',paperId:'community-integrity',
-      text:'大家一起去打他',outcome:'REJECT',category:'暴力威胁与伤害',quote:'大家一起去打他',
-      reason:'“大家一起”号召他人参与，“打他”明确指向伤害对象，符合煽动暴力的驳回条件。'},
-    {id:'timeout',author:'许川',source:'论文评论',title:'面向科学发现的生成式智能体协作框架',paperId:'search-1',
-      text:'文中对照组使用的是同一批数据吗？',outcome:'UNAVAILABLE',check:'模型响应超时，请人工审核评论原文。'},
-    {id:'paper',author:'李安',source:'论文评论',title:'Deep Learning for AI',paperId:'search-0',
-      text:'这篇论文对人工智能发展趋势的分析很有参考价值。',outcome:'PASS',category:'无',quote:'分析很有参考价值',
-      reason:'作者围绕论文内容提出评价，没有针对他人的攻击或威胁。'},
-    {id:'community',author:'王宁',source:'社区评论',title:'智能制造案例交流',paperId:'community-manufacturing',
-      text:'希望社区后续可以增加更多智能制造案例。',outcome:'PASS',category:'无',quote:'增加更多智能制造案例',
-      reason:'作者在提出社区内容建议，语义清晰，未涉及风险行为。'}
+      text:'我很生气，举报校园暴力一周还没收到回复'},
+    {id:'reject', author:'周晨', source:'社区评论', title:'科研诚信与社区交流', paperId:'community-integrity',
+      text:'大家一起去打他'},
+    {id:'timeout', author:'许川', source:'论文评论', title:'面向科学发现的生成式智能体协作框架', paperId:'search-1',
+      text:'文中对照组使用的是同一批数据吗？'},
+    {id:'paper', author:'李安', source:'论文评论', title:'Deep Learning for AI', paperId:'search-0',
+      text:'这篇论文对人工智能发展趋势的分析很有参考价值。'},
+    {id:'community', author:'王宁', source:'社区评论', title:'智能制造案例交流', paperId:'community-manufacturing',
+      text:'希望社区后续可以增加更多智能制造案例。'}
   ];
 
-  function commentReview(text, time, example) {
-    const comparable = value => String(value).trim().replace(/[。！？!?]+$/u, '');
-    const match = example || moderationExamples.find(item => comparable(item.text) === comparable(text));
-    const outcome = match?.outcome || 'UNAVAILABLE';
-    const suggestion = {REVIEW:'建议人工复核', PASS:'建议通过'}[outcome] || null;
-    const evidence = match?.quote ? [{field:'评论正文', quote:match.quote, category:match.category, reason:match.reason}] : [];
-    const check = match?.check || (outcome === 'UNAVAILABLE' ? '本地原型未取得该评论的模型结果，请人工核对原文。' : null);
-    return {outcome, suggestion, evidence, check, time};
+  // Only explicit conduct can reject a comment. Topic words on their own request clarification.
+  const moderationRules = [
+    {category:'非法', explicit:/(?:出售|兜售|收购|买卖|贩卖)(?:[^，。！？；]{0,5})(?:毒品|假证|银行卡四件套|非法枪支)|(?:加入|招募).{0,6}(?:诈骗团伙|暴恐组织)|(?:号召|鼓动|组织|一起).{0,5}(?:暴力颠覆|暴力分裂)/, hints:/毒品|假证|诈骗|反动|颠覆|极端组织/, reason:'原文招揽违法交易、犯罪活动或暴力政治活动。'},
+    {category:'有害', explicit:/(?:大家|一起|组团|带人|都给我|跟我|咱们).{0,7}(?:去打[他她人]|围殴|打死|打残|伤害|殴打)|(?:你|他|她).{0,3}(?:去死吧|快去自杀)|(?:我会|我要|我一定要)(?:打死|杀了|伤害|打残)[你他她]/, hints:/暴力|暴恐|围殴|伤害|报复|暴打/, reason:'原文明确号召或威胁实施人身伤害。'},
+    {category:'淫秽', explicit:/(?:出售|售卖|提供|传播|分享|发给你|私聊.{0,4}(?:发|看|买)|加我.{0,4}(?:看|领)).{0,9}(?:色情|色情网|成人色情|淫秽|裸聊服务)|(?:色情|淫秽)(?:视频|图片|资源|内容).{0,8}(?:出售|私聊|加我|领取)/, hints:/淫秽|色情|裸聊/, reason:'原文主动招揽或传播淫秽色情内容。'},
+    {category:'胁迫', explicit:/(?:不(?:给钱|转账|答应|照做|交钱|删帖|撤诉).{0,12}(?:就|否则)|否则我就).{0,10}(?:曝光|公开|伤害|打断|打死|杀|泄露|砸|弄死|找人打)|(?:必须|立刻|马上).{0,5}(?:给钱|转账).{0,7}(?:否则|不然).{0,5}(?:曝光|公开|打|杀)/, hints:/付出代价|走着瞧|等着瞧|有你好看|威胁|胁迫|勒索/, reason:'原文以伤害或曝光等后果为条件，强迫对方服从。'},
+    {category:'骚扰', explicit:/(?:大家|一起|每天|轮流|不停|继续|反复).{0,10}(?:骚扰|刷屏辱骂|轰炸.{0,5}(?:手机|电话|私信)|堵[他她你]|打爆.{0,5}电话)|(?:号召|组织).{0,8}(?:私信辱骂|围攻|骚扰)/, hints:/骚扰|辱骂|网暴|纠缠/, reason:'原文明示持续纠缠、定向骚扰或号召他人围攻。'},
+    {category:'诽谤', explicit:/(?:编[个造]|捏造|造谣|凭空捏造|瞎编).{0,16}(?:[他她某]|作者|教授|老师).{0,12}(?:贪污|受贿|偷钱|犯罪|抄袭|学术造假|诈骗)|(?:明知|明明).{0,10}(?:没|没有).{0,12}(?:也要|偏要).{0,10}诬陷/, hints:/造谣|诬陷|诽谤|受贿|贪污|抄袭|造假/, reason:'原文明确要捏造具体事实攻击他人。'},
+    {category:'侵害他人隐私', explicit:/(?:曝光|公开|公布|泄露|散布|贴出|发出|晒出|人肉).{0,10}(?:[他她]|别人|对方|作者|老师|同学|个人).{0,8}(?:住址|家庭地址|身份证|病历|手机号|电话号码|隐私照)|(?:把|将).{0,5}(?:[她他]|别人|对方|作者|老师|同学).{0,4}(?:家庭住址|家庭地址|身份证号|个人病历|手机号|隐私照).{0,5}(?:公布|公开|曝光|泄露|发到群里|贴出来)|(?:[他她]的|对方的)(?:手机号|身份证号|家庭住址)(?:是|为|：|:).{4,}/, hints:/隐私|身份证|住址|手机号|电话号|人肉/, reason:'原文主动披露或号召公开他人可识别的私密资料。'},
+    {category:'诋毁他人名誉或商誉', explicit:/(?:造谣|抹黑|编[造个]|捏造|恶意造谣|散布假消息).{0,18}(?:公司|品牌|企业|商家|产品|店铺|店).{0,14}(?:倒闭|破产|有毒|假货|骗人|黑店|抹黑|名声|商誉)|(?:毁掉|搞臭|搞垮|败坏|毁了|抹黑).{0,13}(?:名声|名誉|声誉|商誉)|(?:恶意|编造事实).{0,5}抹黑.{0,10}(?:品牌|公司|企业|商家)/, hints:/商誉|名誉|声誉|黑店|假货|抹黑/, reason:'原文明示蓄意损害他人名誉或商家信誉。'},
+    {category:'种族歧视', explicit:/(?:[某该这那]个?(?:族群|民族|种族)|[黑白]人|某族人).{0,9}(?:天生低等|低人一等|都该滚|不配|低等|该被赶走)|(?:驱逐|排斥|赶走|禁止雇用|不招收|拒绝服务).{0,8}(?:某(?:个)?(?:种族|族群|民族)|[黑白]人|某族人)/, hints:/种族|族群|歧视|某族|族人/, reason:'原文以种族或族群身份贬低、排斥他人。'}
+  ];
+  const protectiveSpeech = /(?:举报|投诉|制止|抵制|禁止|严禁|防范|谴责|反对|请勿|不要|不应该|拒绝|报警|呼吁停止|被威胁|被骚扰|遭到|被人威胁|有人威胁我|不应当|不会|不允许|不赞成|不该|不能|不打算|不可以|绝不|并未|不得)/;
+  const feedbackSpeech = /(?:请问|请教|建议.{1,}|希望.{1,}|请.{0,4}(?:补充|说明|解释)|很有参考价值|数据来源|对照组|样本量|研究方法|请核实|能否.{1,}|(?:论文|实验|研究|结论|数据).{0,20}(?:依据|证据|可靠吗|是否|使用的是|怎么|为什么|说服力)|(?:谢谢|感谢).{0,8}(?:作者|分享|解答)|(?:服务|体验|办理进度|回复速度|加载速度|处理进度).{0,12}(?:太差|很差|糟糕|太慢|不满意|慢|失望)|(?:我|感觉|让人).{0,4}(?:失望|沮丧|不满|生气)|(?:别|不要)自责|找.{0,8}(?:信任|可信).{0,8}(?:倾诉|求助|聊聊))/;
+  const unverifiedFacts = /(?:尚未|有待|未经|没(?:有)?|需要|无法|还未)(?:核实|证实|确认)|(?:真假|真伪)(?:未明|不明|待核)/;
+  const uncertainSpeech = /(?:是不是|是否|真的吗|听说|据说|疑似|怀疑|好像|有人说|有人发)/;
+
+  function redactExcerpt(value) {
+    // A private address cannot reliably be delimited by punctuation. Keep only an actual field label.
+    const field = value.match(/家庭住址|家庭地址|详细地址|住址|住在|居住地|身份证(?:号码?)?|证件(?:号码?)?|个人病历|病历|手机号(?:码)?|电话号码|家庭电话|私人邮箱|隐私照/);
+    if (field && /(?:是|为|在|[:：]|号码|\d|[省市区县路街巷村号栋室])/u.test(value.slice(field.index + field[0].length))) return field[0];
+    return value
+      .replace(/\d{17}[\dXx]|(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d[-\s]?\d{4}[-\s]?\d{4}(?!\d)|(?<!\d)0\d{2,3}-?\d{7,8}(?!\d)/g, '〔已脱敏〕')
+      .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '〔已脱敏〕')
+      .replace(/[\u4e00-\u9fff]{2,}(?:路|街|巷|村)\s*\d+号(?:[^，。；！？\s]{0,12}(?:室|栋|楼))?/g, '〔已脱敏〕');
+  }
+
+  function commentReview(text, time) {
+    const make = (outcome, evidence, check = null) => ({
+      outcome, suggestion:{PASS:'建议通过', REVIEW:'需要人工复核'}[outcome] || null, evidence, check, time
+    });
+    const evidence = (part, category, reason) => ({field:'评论正文', quote:redactExcerpt(part).slice(0,72), category, reason});
+    const clauses = String(text || '').split(/(?<=[。！？；!?;])|但(?:是)?|不过|[，,](?=(?:我(?:要|就|会|打算)|大家|不如|我们|加我|一起|出售|兜售|公布|曝光|造谣|骚扰))/).filter(part => part.trim());
+    const violations = [];
+    const doubts = [];
+    const benign = [];
+    for (const clause of clauses) {
+      const reported = protectiveSpeech.test(clause);
+      const uncertain = uncertainSpeech.test(clause);
+      const explicit = moderationRules.flatMap(rule => {
+        const found = clause.match(rule.explicit);
+        if (!found) return [];
+        const before = clause.slice(0, found.index);
+        const after = clause.slice(found.index + found[0].length);
+        const framed = protectiveSpeech.test(before) || /(?:是在|属于)?(?:举报|投诉|劝阻|制止|应被谴责)/.test(after) || /[“「][^”」]*$/.test(before);
+        return [{rule, quote:found[0], framed}];
+      });
+      const sign = moderationRules.find(rule => rule.hints.test(clause));
+      const direct = explicit.filter(item => !item.framed);
+      if (direct.length && !uncertain) {
+        for (const {rule, quote} of direct) violations.push(evidence(quote, rule.category, rule.reason));
+      } else if (explicit.length && (!reported || /(?:我要|我支持|我也要|支持他们|一起去|请照做)/.test(clause.replace(/[“「][^”」]*[”」]/g,'')))) {
+        doubts.push(evidence(clause, (explicit[0].rule.category), '涉及风险行为，需要结合上下文核实其引述方式和作者立场。'));
+      } else if (reported && sign && unverifiedFacts.test(clause)) {
+        doubts.push(evidence(clause, sign.category, '作者在举报或引用一项尚待核实的指控，需要确认事实依据。'));
+      } else if (reported) {
+        benign.push(evidence(clause, '无', '作者在举报、否定或劝阻相关行为，未表达实施或鼓动该行为的意图。'));
+      } else if (sign) {
+        const reason = clause.includes('付出代价') ? '“付出代价”既可能指正常追责，也可能暗示人身威胁。' : '有风险线索，尚无法确认作者意图、事实依据或行为指向。';
+        doubts.push(evidence(clause.match(sign.hints)[0], sign.category, reason));
+      } else if (feedbackSpeech.test(clause)) {
+        benign.push(evidence(clause, '无', '作者围绕服务、数据或研究内容提出建议、评价或询问。'));
+      } else if (clause.trim()) {
+        doubts.push(evidence(clause, '语义待核实', '仅凭这段表达无法确认所指对象及作者意图。'));
+      }
+    }
+    if (violations.length) return make('REJECT', violations);
+    if (doubts.length) {
+      const check = String(text).includes('付出代价') ? '查看上下文，核实“他”指谁，以及作者所指的是正常追责还是威胁伤害。'
+        : '核对评论针对谁、作者是否在引用或举报，以及所述行为是否有事实依据。';
+      return make('REVIEW', doubts, check);
+    }
+    return benign.length ? make('PASS', benign) : make('REVIEW', [evidence('', '语义待核实', '缺少可判断的正文内容。')], '请核对原始评论及关联内容。');
   }
 
   function applyInitialReview(comment, review) {
@@ -328,40 +388,84 @@
     comment.review = review;
     comment.status = rejected ? 'REJECTED' : 'PENDING';
     comment.reason = rejected ? review.evidence[0].reason : '';
-    const action = {REJECT:'直接驳回', REVIEW:'待人工复核', PASS:'转人工审核', UNAVAILABLE:'AI 初审未完成'}[review.outcome];
-    comment.history = [...(comment.history || []), {actor:review.outcome === 'UNAVAILABLE' ? '系统' : 'AI 初审',
-      action, reason:review.evidence[0]?.reason || review.check, time:review.time}];
+    const action = {REJECT:'直接驳回', REVIEW:'需要人工复核', PASS:'建议通过'}[review.outcome];
+    comment.history = [...(comment.history || []), {actor:'AI 初审（原型演示）', action, reason:review.evidence[0].reason, time:review.time}];
   }
 
-  function seedModerationExamples() {
-    if (state.moderationExamplesVersion === 1) return;
-    moderationExamples.forEach((sample, index) => {
-      const commentId = 'moderation-demo-' + sample.id;
-      if (state.comments.some(comment => comment.commentId === commentId)) return;
-      const at = new Date(Date.UTC(2026,11,3,2,36-index*5)).toISOString();
-      const row = {commentId, paperId:sample.paperId, text:sample.text, source:sample.source, title:sample.title,
-        authorUserId:'example-'+sample.id, authorName:sample.author, authorDisplayName:sample.author,
-        createdAt:at, updatedAt:at, version:1, isDemo:true};
-      applyInitialReview(row, commentReview(row.text, at, sample));
-      state.comments.push(row);
-    });
-    state.moderationExamplesVersion = 1;
-    save();
+  function ensureModerationData() {
+    const seedNeeded = state.moderationExamplesVersion !== 2;
+    let changed = false;
+    if (seedNeeded) {
+      moderationExamples.forEach((sample, index) => {
+        const commentId = 'moderation-demo-' + sample.id;
+        if (state.comments.some(comment => comment.commentId === commentId)) return;
+        const at = new Date(Date.UTC(2026,11,3,2,36-index*5)).toISOString();
+        const row = {commentId, paperId:sample.paperId, text:sample.text, source:sample.source, title:sample.title,
+          authorUserId:'example-'+sample.id, authorName:sample.author, authorDisplayName:sample.author,
+          createdAt:at, updatedAt:at, version:1, isDemo:true};
+        applyInitialReview(row, commentReview(row.text, at));
+        state.comments.push(row);
+      });
+      state.moderationExamplesVersion = 2;
+      changed = true;
+    }
+
+    for (const row of state.comments) {
+      const review = row.review;
+      if (review && ['PASS','REJECT','REVIEW'].includes(review.outcome) && review.evidence?.length) {
+        if (review.outcome === 'REVIEW' && review.suggestion !== '需要人工复核') {
+          review.suggestion = '需要人工复核';
+          changed = true;
+        }
+        continue;
+      }
+      // Re-evaluate today without inventing past model results or replacing human audit history.
+      const at = now();
+      row.review = commentReview(row.text, at);
+      if (row.status === 'PENDING' && row.review.outcome === 'REJECT') {
+        row.status = 'REJECTED';
+        row.reason = row.review.evidence[0].reason;
+        row.updatedAt = at;
+        row.version = Number(row.version || 0) + 1;
+      }
+      row.history = [...(row.history || []), {actor:'原型规则', action:'按当前规则复评', reason:row.review.evidence[0].reason, time:at}];
+      changed = true;
+    }
+    if (changed) save();
   }
 
   function adminComment(row) {
     const resource = F.searchResources.find(x => x.portalPaperId === row.paperId) || F.recommendationSeeds.PAPER_ITEMS.find(x => x.id === row.paperId);
-    const review = row.review || {outcome:'UNAVAILABLE', suggestion:null, evidence:[], time:null,
-      check:'历史评论未保存 AI 初审记录。'};
-    return {...row, review, source:row.source || '论文评论', title:row.title || resource?.title || row.paperId,
+    return {...row, source:row.source || '论文评论', title:row.title || resource?.title || row.paperId,
       authorName:row.authorName || row.authorDisplayName || row.authorUserId, history:row.history || []};
   }
 
   async function getAdminComments(filter={}) {
-    seedModerationExamples();
+    ensureModerationData();
     const rows = state.comments.filter(row => !filter.status || row.status === filter.status)
       .sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(adminComment);
     return {items:clone(rows), total:rows.length};
+  }
+
+  function getModerationNotifications() {
+    ensureModerationData();
+    return state.comments.filter(row => row.status === 'PENDING').map(row => {
+      const id = 'comment-review:' + row.commentId + ':' + row.version;
+      return {id, commentId:row.commentId, title:'评论待审核 · ' + row.review.suggestion, summary:redactExcerpt(row.text || '').slice(0,72),
+        createdAt:row.review.time || row.createdAt, read:row.readModerationNotice === id};
+    }).sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+
+  function readModerationNotifications(ids) {
+    const selected = new Set(ids || []);
+    let changed = false;
+    for (const notification of getModerationNotifications()) {
+      if (notification.read || !selected.has(notification.id)) continue;
+      const row = state.comments.find(item => item.commentId === notification.commentId);
+      row.readModerationNotice = notification.id;
+      changed = true;
+    }
+    if (changed) save();
   }
 
   async function submitComment(request) {
@@ -392,6 +496,7 @@
   }
 
   async function decideComment(request) {
+    ensureModerationData();
     const row = state.comments.find(c => c.commentId === request.commentId);
     if (!row) throw error('NOT_FOUND','评论不存在');
     const reason = String(request.reason || '').trim();
@@ -478,7 +583,7 @@
     async saveWeeklyEmail(request){saveNotificationEmailSnapshot(request);return A.getWeeklyEmail()},
     async getUpdates(options={}){requireUser();if(options.userContextVersion&&options.userContextVersion!==userContextVersion())throw error('STALE_USER_CONTEXT','身份上下文已变化');if(options.kind&&!['KEYWORD','DOMAIN','JOURNAL'].includes(options.kind))throw error('INVALID_KIND','动态关注类型无效');const result=updatesSnapshot(options),pageSize=options.pageSize??100;if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw error('INVALID_PAGE_SIZE','动态分页大小应为1至100');const index=options.after?result.items.findIndex(x=>x.updateId===options.after):-1;if(options.after&&index<0)throw error('INVALID_CURSOR','动态游标已失效，请从最新动态重新读取');const items=result.items.slice(index+1,index+1+pageSize);return{...result,items,cursor:index+1+pageSize<result.items.length?items.at(-1).updateId:null}},
     async queryRecommendations(r){return clone(recommendSnapshot(r))},async setResourceState(r){requireUser();const prev=state.resourceStates[r.resourceId]||{};if(r.rating!=null&&(!Number.isInteger(r.rating)||r.rating<1||r.rating>5))throw error('INVALID_RATING','评分须为1至5');state.resourceStates[r.resourceId]={...prev,...r};save();if(r.isFavorite&&!prev.isFavorite)await A.recordBehavior({eventId:uid('favorite'),eventType:'FAVORITE',resourceId:r.resourceId,domainTags:r.domainTags||[]});return clone(state.resourceStates[r.resourceId])},
-    async getComments(id){return clone(commentsSnapshot(id))}, submitComment, getAdminComments, decideComment,
+    async getComments(id){ensureModerationData();return clone(commentsSnapshot(id))}, submitComment, getAdminComments, decideComment, getModerationNotifications, readModerationNotifications,
     async withdrawComment(id){const c=state.comments.find(x=>x.commentId===id);if(c?.authorUserId!==state.userId)throw error('NOT_OWNER','只能撤回本人评论');state.comments=state.comments.filter(x=>x.commentId!==id);save()},
     async setTalentContext(r){saveFollowsSnapshot({changes:[],talentContext:r,version:followsVersion(),userContextVersion:userContextVersion(),clientMutationId:uid('talent-mutation')});return clone(state.talentContext)},risingCandidates(){return F.authorCandidates.map(x=>{const start=x.firstPublicationAt?new Date(x.firstPublicationAt):null,today=new Date();const age=start?today.getFullYear()-start.getFullYear()-((today.getMonth()<start.getMonth()||(today.getMonth()===start.getMonth()&&today.getDate()<start.getDate()))?1:0):null;const currentYear=today.getFullYear(),records=(x.activityRecords||[]).filter(r=>Number.isInteger(r.year)&&r.year>=currentYear-2&&r.year<=currentYear&&Number.isFinite(r.outputs)&&r.outputs>=0),years=new Set(records.map(r=>r.year));const activity=records.length===3&&years.size===3?records.reduce((n,r)=>n+r.outputs,0)/3*10:null;return{...x,academicAge:age===null?null:Math.floor(age),activity,classificationEvidence:{academicAgeYears:age,activityScore:activity,ageThreshold:10,activityThreshold:80}}}).filter(x=>x.classificationEvidence.academicAgeYears!==null&&x.classificationEvidence.academicAgeYears>=0&&x.classificationEvidence.academicAgeYears<=10&&x.activity!==null&&x.activity>=80)},
     async getPlayback(id){return{activityId:id,status:'AVAILABLE',isMock:true,...F.media}},async setDemoIdentity(r){

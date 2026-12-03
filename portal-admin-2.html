@@ -180,6 +180,9 @@
       font-weight: 400;
     }
 
+    .moderation-inbox { margin-right: 12px; color: var(--gkx-text-2); text-decoration: none; }
+    .moderation-inbox:hover { text-decoration: underline; }
+
     .user-chip {
       display: inline-flex;
       align-items: center;
@@ -1085,6 +1088,7 @@
     }
 
     #comment-page input[type="checkbox"] { width: 16px; height: 16px; padding: 0; margin: 0 4px 0 0; vertical-align: text-bottom; }
+    @media (min-width: 1181px) { #comment-page .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     #comment-page .table-wrap { min-width: 0; overflow-x: auto; }
     #comment-page td, #comment-page .review-text, #comment-page .detail-body { overflow-wrap: anywhere; }
     #comment-page tr[aria-current="true"] td { background: var(--gkx-brand-light); }
@@ -1316,6 +1320,7 @@
           <strong id="crumb-menu">课程、顶会、活动资源维护</strong>
         </div>
         <div class="user-chip">
+          <a class="moderation-inbox" href="apps/portal-admin/dist/index.html?page=audit-content&amp;panel=messages">消息中心</a>
           <span>运营管理员</span>
           <div class="avatar">运</div>
         </div>
@@ -1987,6 +1992,10 @@
               <select id="comment-source-filter"><option value="">全部来源</option></select>
             </div>
             <div class="filter-item">
+              <label for="comment-outcome-filter">AI初审结果</label>
+              <select id="comment-outcome-filter"><option value="">全部结果</option><option value="REJECT">AI直接驳回</option><option value="PASS">建议通过</option><option value="REVIEW">需要人工复核</option></select>
+            </div>
+            <div class="filter-item">
               <label for="comment-risk-filter">风险类型</label>
               <select id="comment-risk-filter"><option value="">全部类型</option></select>
             </div>
@@ -1997,7 +2006,7 @@
               <table>
                 <thead>
                   <tr>
-                    <th>评论内容</th><th>来源</th><th>AI 初审</th><th>审核状态</th><th>操作</th>
+                    <th>评论内容</th><th>来源</th><th>AI初审结果</th><th>审核状态</th><th>操作</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -2920,7 +2929,7 @@
     });
   </script>
 <script src="search-recommend-remediation-fixtures.js?v=20261102-domain-37"></script>
-<script src="portal-search-recommend-adapter.js?v=20261203-comment-review"></script>
-<script src="comment-moderation-remediation.js?v=20261203-comment-review"></script>
+<script src="portal-search-recommend-adapter.js?v=20261203-review-results-v2"></script>
+<script src="comment-moderation-remediation.js?v=20261203-review-results-v2"></script>
 </body>
 </html>

@@ -3442,7 +3442,8 @@ function ReportAuditHistoryPage() {
   );
 }
 
-type CommentOutcome = "REVIEW" | "PASS" | "REJECT" | "UNAVAILABLE";
+type CommentOutcome = "REVIEW" | "PASS" | "REJECT";
+type ModerationNotification = { id: string; commentId: string; title: string; summary: string; createdAt: string; read: boolean };
 type AuditComment = {
   commentId: string;
   text: string;
@@ -3457,7 +3458,6 @@ type AuditComment = {
   reason: string;
   review: {
     outcome: CommentOutcome;
-    suggestion: "建议通过" | "建议人工复核" | null;
     time: string | null;
     evidence: { field: string; quote: string; category: string; reason: string }[];
     check: string | null;
@@ -3470,6 +3470,8 @@ declare global {
   interface Window {
     PortalSearchRecommend: {
       getAdminComments: () => Promise<{ items: AuditComment[] }>;
+      getModerationNotifications: () => ModerationNotification[];
+      readModerationNotifications: (ids: string[]) => void;
       subscribe: (listener: () => void) => () => void;
       decideComment: (request: { commentId: string; version: number; decision: CommentDecision; reason: string; clientMutationId: string }) => Promise<AuditComment>;
     };
@@ -3477,14 +3479,13 @@ declare global {
 }
 
 const commentOutcomes = {
-  REVIEW: { label: "转人工复核", tone: "warning" },
-  PASS: { label: "转人工确认", tone: "info" },
-  REJECT: { label: "直接驳回", tone: "danger" },
-  UNAVAILABLE: { label: "AI 初审未完成", tone: "neutral" },
+  REVIEW: { label: "需要人工复核", tone: "warning" },
+  PASS: { label: "建议通过", tone: "success" },
+  REJECT: { label: "AI直接驳回", tone: "danger" },
 } as const;
 
 function commentState(comment: AuditComment) {
-  if (comment.status === "PENDING") return comment.review.outcome === "REVIEW" ? "待人工复核" : "待人工审核";
+  if (comment.status === "PENDING") return "待人工审核";
   if (comment.status === "REJECTED" && comment.history.some((event) => event.action === "取消展示" && event.time === comment.updatedAt)) return "已取消展示";
   return { APPROVED: "已通过", REJECTED: "已驳回", RETURNED: "退回修改" }[comment.status];
 }
@@ -3503,12 +3504,12 @@ function CommentQueue({ notify }: { notify: Notify }) {
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [filters, setFilters] = useState(initialCommentFilters);
   const [draft, setDraft] = useState(initialCommentFilters);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("commentId"));
   const [opinion, setOpinion] = useState("");
   const [reasonError, setReasonError] = useState("");
   const [busy, setBusy] = useState(false);
   const selected = comments.find((comment) => comment.commentId === selectedId);
-  const close = () => { setSelectedId(null); setReasonError(""); setOpinion(""); };
+  const close = () => { removeQueryParameter("commentId"); setSelectedId(null); setReasonError(""); setOpinion(""); };
   useEffect(() => {
     let active = true;
     const service = window.PortalSearchRecommend;
@@ -3538,13 +3539,7 @@ function CommentQueue({ notify }: { notify: Notify }) {
     && (filters.source === "全部" || filters.source === comment.source)
     && (!filters.query.trim() || [comment.text, comment.authorName, comment.title].some((text) => text?.includes(filters.query.trim())))
   ));
-  const needsReview = comments.filter((comment) => comment.status === "PENDING" && comment.review.outcome === "REVIEW").length;
-  const needsFallback = comments.filter((comment) => comment.status === "PENDING" && comment.review.outcome === "UNAVAILABLE").length;
   function open(commentId: string) { setReasonError(""); setOpinion(""); setSelectedId(commentId); }
-  function filterOnOutcome(outcome: CommentOutcome) {
-    const next = { ...initialCommentFilters, status: outcome === "REVIEW" ? "待人工复核" : "待人工审核", outcome: commentOutcomes[outcome].label };
-    setFilters(next); setDraft(next);
-  }
   const submit = (comment: AuditComment, decision: CommentDecision, reason: string) => (
     window.PortalSearchRecommend.decideComment({ commentId: comment.commentId, version: comment.version, decision, reason, clientMutationId: crypto.randomUUID() })
   );
@@ -3577,20 +3572,15 @@ function CommentQueue({ notify }: { notify: Notify }) {
     return {
       id: comment.commentId, status: comment.status,
       评论内容: <div className="cq-summary"><strong title={comment.text}>{comment.text}</strong><small>{comment.authorName || comment.authorUserId} · {reviewDate(comment.createdAt)}</small></div>,
-      渠道: comment.source, "AI 初审处置": <span className={`cq-outcome ${policy.tone}`}>{policy.label}</span>,
-      "AI 建议": comment.review.suggestion || "—", 审核状态: <StatusTag value={commentState(comment)} />,
+      渠道: comment.source, "AI初审结果": <span className={`cq-outcome ${policy.tone}`}>{policy.label}</span>,
+      审核状态: <StatusTag value={commentState(comment)} />,
     };
   });
   return (
     <div className="comment-queue">
-      {(needsReview > 0 || needsFallback > 0) && <div className="cq-notice" role="status">
-        <Bell size={16} aria-hidden="true" /><strong>人工审核提醒</strong>
-        {needsReview > 0 && <button type="button" onClick={() => filterOnOutcome("REVIEW")}>{needsReview} 条评论待人工复核</button>}
-        {needsFallback > 0 && <button type="button" onClick={() => filterOnOutcome("UNAVAILABLE")}>{needsFallback} 条 AI 初审未完成</button>}
-      </div>}
       <form className="cq-filters" onSubmit={(event) => { event.preventDefault(); setFilters(draft); }}>
-        <FilterSelect label="审核状态" options={["全部", "待人工审核", "待人工复核", "已通过", "已驳回", "已取消展示", "退回修改"]} value={draft.status} onChange={(status) => setDraft({ ...draft, status })} />
-        <FilterSelect label="AI 初审处置" options={["全部", ...Object.values(commentOutcomes).map((value) => value.label)]} value={draft.outcome} onChange={(outcome) => setDraft({ ...draft, outcome })} />
+        <FilterSelect label="审核状态" options={["全部", "待人工审核", "已通过", "已驳回", "已取消展示", "退回修改"]} value={draft.status} onChange={(status) => setDraft({ ...draft, status })} />
+        <FilterSelect label="AI初审结果" options={["全部", ...Object.values(commentOutcomes).map((value) => value.label)]} value={draft.outcome} onChange={(outcome) => setDraft({ ...draft, outcome })} />
         <FilterSelect label="审核渠道" options={["全部", ...new Set(comments.map((comment) => comment.source).filter(Boolean))]} value={draft.source} onChange={(source) => setDraft({ ...draft, source })} />
         <FilterInput label="" ariaLabel="搜索评论" placeholder="搜索评论、用户或关联内容" value={draft.query} onChange={(query) => setDraft({ ...draft, query })} clearable />
         <Button type="submit" variant="primary">查询</Button>
@@ -3598,7 +3588,7 @@ function CommentQueue({ notify }: { notify: Notify }) {
       </form>
       <DataTable
         key={tableRows.map((row) => row.id).join("|")}
-        columns={["评论内容", "渠道", "AI 初审处置", "AI 建议", "审核状态"]} columnWidthOverrides={{ 评论内容: 280, 渠道: 85, "AI 初审处置": 125, "AI 建议": 121, 审核状态: 112 }}
+        columns={["评论内容", "渠道", "AI初审结果", "审核状态"]} columnWidthOverrides={{ 评论内容: 320, 渠道: 110, "AI初审结果": 135, 审核状态: 120 }}
         fullTextColumns={["评论内容"]} rows={tableRows} rowKey={(row) => row.id} actionWidth={78} selectable
         actions={(row) => <ActionLinks actions={[row.status === "PENDING" ? "审核" : "查看详情"]} onAction={() => open(row.id)} />}
         batchActions={(selection, clear) => <button type="button" disabled={busy || selection.some((row) => row.status !== "PENDING")} onClick={() => void approveBatch(selection.map((row) => row.id), clear)}>批量通过</button>}
@@ -3622,13 +3612,12 @@ function CommentQueue({ notify }: { notify: Notify }) {
                 </dl>
               </section>
               <section className="cq-section">
-                <div className="cq-section-title"><h3>AI 初审</h3><span className={`cq-outcome ${commentOutcomes[selected.review.outcome].tone}`}>{commentOutcomes[selected.review.outcome].label}</span></div>
+                <div className="cq-section-title"><h3>AI初审结果</h3><span className={`cq-outcome ${commentOutcomes[selected.review.outcome].tone}`}>{commentOutcomes[selected.review.outcome].label}</span></div>
                 <dl className="cq-meta">
-                  <dt>AI 建议</dt><dd>{selected.review.suggestion || "—"}</dd>
                   <dt>处理时间</dt><dd>{reviewDate(selected.review.time)}</dd>
                 </dl>
                 {(selected.review.evidence || []).map((item, index) => <div className="cq-evidence" key={index}>
-                  <div className="cq-evidence-title">{selected.review.outcome === "REJECT" ? "驳回依据" : "建议依据"}</div>
+                  <div className="cq-evidence-title">{selected.review.outcome === "REJECT" ? "驳回依据" : selected.review.outcome === "REVIEW" ? "复核依据" : "通过依据"}</div>
                   <dl className="cq-evidence-list">
                     <dt>审核字段</dt><dd>{item.field}</dd>
                     <dt>风险类别</dt><dd>{item.category}</dd>
@@ -3636,7 +3625,7 @@ function CommentQueue({ notify }: { notify: Notify }) {
                     <dt>判断依据</dt><dd>{item.reason}</dd>
                   </dl>
                 </div>)}
-                {selected.review.check && <div className="cq-check"><strong>{selected.review.outcome === "UNAVAILABLE" ? "人工接手原因" : "待核实事项"}</strong><p>{selected.review.check}</p></div>}
+                {selected.review.check && <div className="cq-check"><strong>待核实事项</strong><p>{selected.review.check}</p></div>}
               </section>
               {selected.history.length > 0 && <section className="cq-section"><div className="cq-section-title"><h3>处理记录</h3></div><ol className="cq-history">{[...selected.history].sort((a, b) => b.time.localeCompare(a.time)).map((item, index) => <li key={index}><div><strong>{item.action}</strong><span>{item.actor} · {reviewDate(item.time)}</span></div>{item.reason && <p>{item.reason}</p>}</li>)}</ol></section>}
               {selected.status !== "RETURNED" && <section className="cq-section cq-opinion">
@@ -6300,8 +6289,80 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: { active: PageK
   );
 }
 
-function TopBar({ collapsed, onMenu, onSearch }: { collapsed: boolean; onMenu: () => void; onSearch: () => void }) {
-  const [notifications, setNotifications] = useState(false);
+const otherAdminNotices = [
+  { id: "report", title: "报告管理", summary: "报告审核", time: "2分钟前", page: "report-management", icon: FileBarChart },
+  { id: "workflow", title: "审核管理", summary: "流程中心", time: "1小时前", page: "workflow-center", icon: ClipboardCheck },
+  { id: "tracking", title: "埋点管理", summary: "埋点数据统计", time: "昨天", page: "event-dashboard", icon: Activity },
+] as const;
+const adminNoticeReadKey = "gkx-portal-admin:read-notices:v1";
+
+function removeQueryParameter(name: string) {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(name)) return;
+  url.searchParams.delete(name);
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function AdminMessageCenter({ open, onToggle, onNavigate }: { open: boolean; onToggle: () => void; onNavigate: (page: PageKey) => void }) {
+  const service = window.PortalSearchRecommend;
+  const [notices, setNotices] = useState<ModerationNotification[]>([]);
+  const [otherRead, setOtherRead] = useState<string[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(adminNoticeReadKey) || "[]");
+      return Array.isArray(stored) ? stored.filter((value) => typeof value === "string") : [];
+    } catch { return []; }
+  });
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!service) return;
+    const refresh = () => setNotices(service.getModerationNotifications());
+    refresh();
+    return service.subscribe(refresh);
+  }, [service]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => { if (!panel.current?.contains(event.target as Node)) onToggle(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onToggle(); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, [open, onToggle]);
+  function markOtherRead(ids: string[]) {
+    const updated = [...new Set([...otherRead, ...ids])];
+    setOtherRead(updated);
+    try { localStorage.setItem(adminNoticeReadKey, JSON.stringify(updated)); } catch { /* Read state still works for this visit. */ }
+  }
+  const unread = notices.some((notice) => !notice.read) || otherAdminNotices.some((notice) => !otherRead.includes(notice.id));
+  return <div ref={panel} className="popover-wrap">
+    <button type="button" className="top-icon" aria-label="消息中心" title="消息中心" aria-expanded={open} aria-controls="admin-notifications" onClick={onToggle}><Bell size={19} />{unread && <i aria-hidden="true" />}</button>
+    {open && <section id="admin-notifications" className="popover notification-pop cq-notifications" role="region" aria-label="消息中心">
+      <header><b>消息中心</b><button type="button" disabled={!unread} onClick={() => {
+        const ids = notices.filter((notice) => !notice.read).map((notice) => notice.id);
+        if (ids.length) service.readModerationNotifications(ids);
+        markOtherRead(otherAdminNotices.map((notice) => notice.id));
+      }}>全部已读</button></header>
+      <div className="cq-notification-list">
+        {notices.map((notice) => <article key={notice.id} data-review-notice={notice.commentId} className="notice-item cq-notification">
+          <span className="notice-icon n2"><ClipboardCheck size={16} /></span>
+          <div className="cq-notice-text">
+            <a href={`?page=audit-content&commentId=${encodeURIComponent(notice.commentId)}`} onClick={() => { if (!notice.read) service.readModerationNotifications([notice.id]); }}>
+              <b>{notice.title}</b><p>{notice.summary}</p>
+            </a><small>{reviewDate(notice.createdAt)}</small>
+          </div>
+          {notice.read ? <span className="cq-read-state">已读</span> : <button type="button" className="cq-mark-read" onClick={() => service.readModerationNotifications([notice.id])}>标为已读</button>}
+        </article>)}
+        {otherAdminNotices.map(({ id, title, summary, time, page, icon: Icon }, index) => <article key={id} className="notice-item cq-notification">
+          <span className={`notice-icon n${index + 1}`}><Icon size={16} /></span>
+          <div className="cq-notice-text"><button type="button" onClick={() => { markOtherRead([id]); onToggle(); onNavigate(page); }}><b>{title}</b><p>{summary}</p></button><small>{time}</small></div>
+          {otherRead.includes(id) && <span className="cq-read-state">已读</span>}
+        </article>)}
+      </div>
+    </section>}
+  </div>;
+}
+
+function TopBar({ collapsed, onMenu, onSearch, onNavigate }: { collapsed: boolean; onMenu: () => void; onSearch: () => void; onNavigate: (page: PageKey) => void }) {
+  const [notifications, setNotifications] = useState(() => new URLSearchParams(window.location.search).get("panel") === "messages");
   const [profile, setProfile] = useState(false);
   return (
     <header className={`topbar ${collapsed ? "wide" : ""}`}>
@@ -6310,10 +6371,10 @@ function TopBar({ collapsed, onMenu, onSearch }: { collapsed: boolean; onMenu: (
       <div className="top-actions">
         <button className="top-link"><MessageSquareMore size={16} /><span>帮助</span></button>
         <button className="top-link"><LayoutGrid size={16} /><span>应用</span></button>
-        <div className="popover-wrap">
-          <button className="top-icon" onClick={() => { setNotifications(!notifications); setProfile(false); }}><Bell size={19} /><i /></button>
-          {notifications && <div className="popover notification-pop"><header><b>消息通知</b><button>全部已读</button></header>{[["报告管理", "报告审核", "2分钟前"], ["审核管理", "流程中心", "1小时前"], ["埋点管理", "埋点数据统计", "昨天"]].map(([t, d, time], i) => <div className="notice-item" key={t}><span className={`notice-icon n${i + 1}`}>{i === 0 ? <FileBarChart size={16} /> : i === 1 ? <ClipboardCheck size={16} /> : <Activity size={16} />}</span><div><b>{t}</b><p>{d}</p><small>{time}</small></div></div>)}<footer>查看全部通知 <ChevronRight size={14} /></footer></div>}
-        </div>
+        <AdminMessageCenter open={notifications} onToggle={() => {
+          if (notifications) removeQueryParameter("panel");
+          setNotifications(!notifications); setProfile(false);
+        }} onNavigate={onNavigate} />
         <div className="popover-wrap">
           <button className="profile-button" onClick={() => { setProfile(!profile); setNotifications(false); }}><img src="./assets/user-avatar.png" alt="系统管理员" /><b>系统管理员</b><ChevronDown size={12} /></button>
           {profile && <div className="popover profile-pop"><button><CircleUserRound size={16} />个人中心</button><button><LockKeyhole size={16} />修改密码</button><i /><button className="logout"><LogOut size={16} />退出登录</button></div>}
@@ -6404,7 +6465,7 @@ export default function App() {
     <div className={`app-shell ${collapsed ? "is-sidebar-collapsed" : ""}`}>
       <div className={mobileOpen ? "mobile-sidebar open" : "mobile-sidebar"}><Sidebar active={active} setActive={go} collapsed={collapsed} setCollapsed={setCollapsed} /></div>
       {mobileOpen && <button className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="关闭导航" />}
-      <TopBar collapsed={collapsed} onMenu={() => setMobileOpen(!mobileOpen)} onSearch={() => setCommand(true)} />
+      <TopBar onNavigate={go} collapsed={collapsed} onMenu={() => setMobileOpen(!mobileOpen)} onSearch={() => setCommand(true)} />
       <main className={collapsed ? "main collapsed" : "main"}>
         <div className={`page-heading ${(active === "report-management" && reportOperationRecordsOpen) || (active === "audit-content" && auditReportHistoryOpen) ? "has-back-action" : ""}`}>
           {active === "report-management" && reportOperationRecordsOpen && (

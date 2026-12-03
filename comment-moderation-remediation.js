@@ -8,6 +8,7 @@
   const statusFilter = page.querySelector('#comment-status-filter');
   const sourceFilter = page.querySelector('#comment-source-filter');
   const riskFilter = page.querySelector('#comment-risk-filter');
+  const outcomeFilter = page.querySelector('#comment-outcome-filter');
   const body = page.querySelector('tbody');
   const detail = page.querySelector('.detail-body');
   const message = page.querySelector('#comment-feedback');
@@ -38,15 +39,14 @@
   }
 
   function aiLabel(row) {
-    if (!row.review || row.review.outcome === 'UNAVAILABLE') return 'AI 初审未完成';
-    if (row.review.outcome === 'REJECT') return 'AI 直接驳回';
-    return row.review.suggestion || 'AI 初审未完成';
+    return { REJECT: 'AI直接驳回', PASS: '建议通过', REVIEW: '需要人工复核' }[row.review?.outcome] || '需要人工复核';
   }
 
   function visibleRows() {
     return allRows.filter(row =>
       (!statusFilter.value || row.status === statusFilter.value) &&
       (!sourceFilter.value || row.source === sourceFilter.value) &&
+      (!outcomeFilter.value || row.review?.outcome === outcomeFilter.value) &&
       (!riskFilter.value || row.review?.evidence?.some(item => item.category === riskFilter.value))
     );
   }
@@ -90,7 +90,7 @@
       detailRow('发布用户', row.authorName || row.authorUserId) + detailRow('提交时间', displayTime(row.createdAt)) +
       '<div class="review-text">' + escape(row.text) + '</div>' +
       detailRow('审核状态', statuses[row.status]) +
-      detailRow('AI 初审', aiLabel(row)) + detailRow('初审时间', displayTime(review?.time)) +
+      detailRow('AI初审结果', aiLabel(row)) + detailRow('初审时间', displayTime(review?.time)) +
       (evidence ? '<div><strong>判断依据</strong><ul class="review-evidence">' + evidence + '</ul></div>' : '') +
       detailRow('待核实事项', review?.check) +
       (history ? '<div><strong>处理记录</strong><ul class="review-evidence">' + history + '</ul></div>' : '') +
@@ -193,7 +193,7 @@
       batchReason.value = '';
       batchReason.required = decision === 'REJECT';
       dialog.querySelector('#comment-batch-label').textContent = '批量' + decisions[decision] + '意见';
-      dialog.querySelector('#comment-batch-hint').textContent = '本次处理 ' + pendingBatch.rows.length + ' 条待审核评论。';
+      dialog.querySelector('#comment-batch-hint').textContent = '将对选中的评论执行本次审核操作。';
       dialog.showModal();
     } else if (button.hasAttribute('data-close-batch')) {
       dialog.close();
