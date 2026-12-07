@@ -2955,7 +2955,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261203-paper-theme-blue">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261207-keyword-skeleton">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -4774,6 +4774,7 @@
                     <span>筛选</span><b id="portalActiveFilterCount" hidden>0</b>
                   </button>
                   <p class="portal-keyword-result-count" id="portalKeywordResultCount" hidden>0 条结果</p>
+                  <p class="portal-keyword-result-count" id="portalKeywordLoadingLabel" hidden>检索中</p>
                   <details class="portal-result-sort-menu"><summary title="调整结果排序"><h2 id="portalSearchResultCount">0 条结果</h2></summary><label class="portal-sort-control"><span>排序</span><select class="portal-search-sort" id="portalSearchSort"><option value="relevance">综合相关性</option><option value="latest">最新发布</option><option value="title">标题排序</option></select></label></details>
                 </div>
               </div>
@@ -4835,6 +4836,66 @@
           </div>
         </section></div>
                 <div class="portal-search-result-list" id="portalSearchResultList" role="tabpanel" aria-labelledby="portalSearchTypeTabs" aria-live="polite" aria-busy="false"></div>
+                <div class="portal-search-skeleton" id="portalKeywordSearchSkeleton" aria-hidden="true" hidden>
+                  <div class="portal-search-skeleton-row">
+                    <span class="portal-search-skeleton-title" style="--width:33%"></span>
+                    <div class="portal-search-skeleton-meta">
+                      <span style="--width:11%"></span>
+                      <span style="--width:24%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-summary">
+                      <span style="--width:86%"></span>
+                      <span class="portal-search-skeleton-mobile-line" style="--width:72%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-footer">
+                      <div class="portal-search-skeleton-tags">
+                        <span style="--width:40px"></span>
+                        <span style="--width:74px"></span>
+                        <span style="--width:52px"></span>
+                        <span style="--width:68px"></span>
+                      </div>
+                      <span class="portal-search-skeleton-date"></span>
+                    </div>
+                  </div>
+                  <div class="portal-search-skeleton-row">
+                    <span class="portal-search-skeleton-title" style="--width:42%"></span>
+                    <div class="portal-search-skeleton-meta">
+                      <span style="--width:10%"></span>
+                      <span style="--width:28%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-summary">
+                      <span style="--width:78%"></span>
+                      <span class="portal-search-skeleton-mobile-line" style="--width:64%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-footer">
+                      <div class="portal-search-skeleton-tags">
+                        <span style="--width:40px"></span>
+                        <span style="--width:68px"></span>
+                        <span style="--width:76px"></span>
+                      </div>
+                      <span class="portal-search-skeleton-date"></span>
+                    </div>
+                  </div>
+                  <div class="portal-search-skeleton-row">
+                    <span class="portal-search-skeleton-title" style="--width:29%"></span>
+                    <div class="portal-search-skeleton-meta">
+                      <span style="--width:15%"></span>
+                      <span style="--width:23%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-summary">
+                      <span style="--width:81%"></span>
+                      <span class="portal-search-skeleton-mobile-line" style="--width:58%"></span>
+                    </div>
+                    <div class="portal-search-skeleton-footer">
+                      <div class="portal-search-skeleton-tags">
+                        <span style="--width:40px"></span>
+                        <span style="--width:92px"></span>
+                        <span style="--width:56px"></span>
+                      </div>
+                      <span class="portal-search-skeleton-date"></span>
+                    </div>
+                  </div>
+                </div>
                 <p class="portal-conference-combined" id="portalConferenceCombined" aria-live="polite" hidden></p>
                 <div class="portal-search-empty" id="portalSearchEmpty" hidden>
               <span class="portal-empty-icon" aria-hidden="true">⌕</span>
@@ -5568,10 +5629,13 @@
       const portalSearchFilters = document.getElementById("portalSearchFilters");
       window.PortalSearchControls.mountFilterActions();
       const portalSearchReset = document.getElementById("portalSearchReset");
+      const portalResultsViewport = document.getElementById("portalResultsViewport");
       const portalSearchResultList = document.getElementById("portalSearchResultList");
       const portalConferenceCombined = document.getElementById("portalConferenceCombined");
       const portalSearchResultCount = document.getElementById("portalSearchResultCount");
       const portalKeywordResultCount = document.getElementById("portalKeywordResultCount");
+      const portalKeywordLoadingLabel = document.getElementById("portalKeywordLoadingLabel");
+      const portalKeywordSearchSkeleton = document.getElementById("portalKeywordSearchSkeleton");
       const portalResultSortMenu = portalSearchSort.closest("details");
       const portalSearchResultRange = document.getElementById("portalSearchResultRange");
       const portalSearchPagination = document.getElementById("portalSearchPagination");
@@ -5752,6 +5816,7 @@
       let resultExpansionSelectionMode = "groups";
       let resultBaseSearchMode = "关键词";
       let previousResultViewportKey = "";
+      let keywordSearchTimer = null;
       let compactAssociationPreferences = loadCompactAssociationPreferences();
       let keywordLogic = "AND";
       let keywordExact = false;
@@ -7284,6 +7349,7 @@
         window.PortalSearchMotion?.beforeModeChange();
         const previousMode = activeSearchMode;
         activeSearchMode = SEARCH_MODE_CONFIG[mode] ? mode : "全文";
+        if (activeSearchMode !== "关键词") cancelKeywordSearch();
         if (activeSearchMode !== "AI 搜索") window.PortalAiSearch?.cancel();
         if (activeSearchMode !== "关联") resultBaseSearchMode = activeSearchMode;
         setSearchType(activeSearchType);
@@ -7576,6 +7642,26 @@
         portalSearchFeedback.textContent = message;
         portalSearchFeedback.classList.toggle("is-error", tone === "error");
         portalSearchFeedback.classList.toggle("is-loading", tone === "loading");
+      }
+
+      function setKeywordSearchLoading(loading) {
+        portalSearchLayout.classList.toggle("is-keyword-loading", loading);
+        portalKeywordSearchSkeleton.hidden = !loading;
+        portalKeywordLoadingLabel.hidden = !loading;
+        portalResultsViewport.setAttribute("aria-busy", String(loading));
+        portalSearchResultList.setAttribute("aria-busy", String(loading));
+        if (loading) portalResultSubmit.setAttribute("aria-busy", "true");
+        else portalResultSubmit.removeAttribute("aria-busy");
+        portalResultSubmit.setAttribute("aria-label", loading ? "检索中" : "搜索");
+        updateResultSubmitState();
+      }
+
+      function cancelKeywordSearch() {
+        if (keywordSearchTimer === null) return;
+        window.clearTimeout(keywordSearchTimer);
+        keywordSearchTimer = null;
+        setKeywordSearchLoading(false);
+        setPortalSearchFeedback("");
       }
 
       function isUsableSearchQuery(query) {
@@ -8823,7 +8909,8 @@
       }
 
       function renderSearchResults() {
-        const contentSnapshot = window.PortalSearchMotion?.prepareResults();
+        if (keywordSearchTimer !== null) return;
+        const contentSnapshot = portalKeywordSearchSkeleton.hidden ? window.PortalSearchMotion?.prepareResults() : null;
         updateSidebarControls();
         syncResultExpansionTerms();
         const viewportKey = JSON.stringify([portalResultSearchInput.value, activeSearchMode, activeSearchType, activeSearchPage, portalSearchSort.value, [...appliedSidebarFormData()], [...activeExpansionTerms]]);
@@ -8893,7 +8980,10 @@
         }
         document.body.dataset.portalScene = name === "home" || name === "search" ? "search" : "other";
         if (name !== "qa") window.clearTimeout(qaAnswerTimer);
-        if (name !== "search") window.PortalAiSearch?.cancel();
+        if (name !== "search") {
+          cancelKeywordSearch();
+          window.PortalAiSearch?.cancel();
+        }
         if (name !== "search" && portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false);
         if (name !== "home" && mgVoiceListening) setHeroVoiceListening(false);
         Object.entries(SURFACES).forEach(([key, node]) => {
@@ -9223,7 +9313,9 @@
           return;
         }
 
-        if (searchResultsPage.hidden) setResultEntryHeading(options.mode || activeSearchMode);
+        cancelKeywordSearch();
+        const enteringSearch = searchResultsPage.hidden;
+        if (enteringSearch) setResultEntryHeading(options.mode || activeSearchMode);
         if (options.mode) setSearchMode(options.mode);
         if (activeSearchMode === "AI 搜索") setSearchType("全部");
         else if (options.resourceType) setSearchType(options.resourceType);
@@ -9249,6 +9341,31 @@
         portalResultSearchInput.value = query;
         activeSearchPage = 1;
         searchResultQuery.textContent = `“${query}”`;
+        if (activeSearchMode !== "关键词" || !query) {
+          finishSearch(query);
+          return;
+        }
+
+        syncResultExpansionTerms();
+        renderResultQueryControls();
+        setKeywordSearchLoading(true);
+        setPortalSearchFeedback("正在检索……", "loading");
+        // The prototype searches local data. On entry, keep the skeleton visible
+        // while the homepage composer moves into the search page.
+        const movingFromHome = enteringSearch && !homeContent.hidden
+          && document.readyState !== "loading" && !reduceCarouselMotion.matches;
+        keywordSearchTimer = window.setTimeout(() => {
+          keywordSearchTimer = null;
+          try {
+            finishSearch(query, { showResults: false });
+          } finally {
+            setKeywordSearchLoading(false);
+          }
+        }, movingFromHome ? 520 : 260);
+        showSurface("search", { focusTarget: portalResultSearchInput });
+      }
+
+      function finishSearch(query, { showResults = true } = {}) {
         renderSearchResults();
         setPortalSearchFeedback(!query ? "关键词已全部取消，请在上方输入关键词重新搜索。" : activeSearchMode === "关联"
           ? "知识检索已完成，可查看规范化过程、关联依据并采用有用信息。"
@@ -9260,7 +9377,9 @@
               doi: item.doi, tags: item.tags, meta: [item.author || item.source, item.venue || item.source].filter(Boolean).join(" · "), summary: item.summary, url: item.detailUrl || item.url || "" }));
           window.PortalAiSearch.prepare(query, sources);
         }
-        showSurface("search", { focusTarget: activeSearchMode === "AI 搜索" ? document.getElementById("portalAiQuery") : portalResultSearchInput });
+        if (showResults) {
+          showSurface("search", { focusTarget: activeSearchMode === "AI 搜索" ? document.getElementById("portalAiQuery") : portalResultSearchInput });
+        }
         const personalService = window.PortalSearchRecommend;
         if (activeSearchMode === "关键词" && personalService?.snapshot().userId) {
           personalService.recordBehavior({ eventType: "SEARCH", query, mode: "关键词",
@@ -9272,11 +9391,15 @@
         tab.id = `portalResourceType${index}`;
       });
       document.getElementById("portalResultClear").addEventListener("click", () => {
+        cancelKeywordSearch();
         portalResultSearchInput.value = "";
         renderResultQueryControls();
         portalResultSearchInput.focus();
       });
-      portalResultSearchInput.addEventListener("input", renderResultQueryControls);
+      portalResultSearchInput.addEventListener("input", () => {
+        cancelKeywordSearch();
+        renderResultQueryControls();
+      });
       document.getElementById("portalCompactPreferenceClear").addEventListener("click", () => {
         compactAssociationPreferences.events = [];
         persistCompactAssociationPreferences();
@@ -9666,6 +9789,10 @@
         event.preventDefault();
         const query = portalResultSearchInput.value.trim();
         if (portalResultSubmit.disabled || (!query && activeSearchMode === "关键词")) return;
+        if (activeSearchMode === "关键词") {
+          performSearch(query, { focusTarget: portalResultSearchInput });
+          return;
+        }
         if (!query || !isUsableSearchQuery(query)) {
           setPortalSearchFeedback(query ? "检索提问需包含文字或数字，请修改后重试。" : "请输入要检索的研究主题、问题、成果或专家名称。", "error");
           portalResultSearchInput.focus();
