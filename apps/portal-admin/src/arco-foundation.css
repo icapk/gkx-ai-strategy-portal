@@ -33,9 +33,8 @@ body {
 }
 .btn.arco-btn > svg + span { margin-left: 8px; }
 .btn.arco-btn-text { min-height: 22px; height: 22px; padding: 0 4px; }
-.btn.arco-btn-disabled,
-.btn.arco-btn-disabled:hover,
-.btn.arco-btn-disabled:active {
+.btn.arco-btn-disabled:where(:not(.primary)),
+.btn.arco-btn-disabled:where(:not(.primary)):is(:hover, :active) {
   color: var(--color-text-4);
   background: var(--color-fill-1);
   border-color: var(--color-fill-3);

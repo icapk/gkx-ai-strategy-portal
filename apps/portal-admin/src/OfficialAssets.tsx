@@ -1,4 +1,4 @@
-import { FileText, GripVertical, Plus, Trash2, Upload, X } from "lucide-react";
+import { Check, FileText, GripVertical, Plus, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import type { OfficialAssetControls } from "./App";
@@ -72,14 +72,18 @@ function AssetFilePicker({ accept, multiple, title, hint, onFiles }: {
 
 function FileQueue({ files, remove }: { files: FileItem[]; remove: (index: number) => void }) {
   if (!files.length) return null;
-  return <ul className="asset-file-queue">{files.map((file, index) => (
-    <li key={`${file.name}-${file.size}`}>
-      <FileText size={16} strokeWidth={1.2} aria-hidden="true" />
-      <span className="asset-file-name" title={file.name}>{file.name}</span>
-      <small>{assetFileSize(file.size)}</small>
-      <button className="icon-btn" type="button" aria-label={`移除 ${file.name}`} onClick={() => remove(index)}><X size={16} aria-hidden="true" /></button>
-    </li>
-  ))}</ul>;
+  return (
+    <ul className="arco-upload-list asset-file-queue" role="list" aria-label="已选择的文件">
+      {files.map((file, index) => (
+        <li className="upload-file-row" key={`${file.name}-${file.size}`}>
+          <FileText size={16} strokeWidth={1.2} aria-hidden="true" />
+          <span title={file.name}>{file.name}</span>
+          <small>{assetFileSize(file.size)}</small>
+          <button type="button" aria-label={`移除 ${file.name}`} onClick={() => remove(index)}><X size={16} aria-hidden="true" /></button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function LibraryForm({ ui, current, close, save }: {
@@ -401,7 +405,20 @@ function TemplateForm({ ui, initial, templates, close, save }: {
         onClick={step === "upload" ? next : complete}
       >{initial ? "保存" : step === "upload" ? "导入" : step === "generating" ? "生成中…" : "确认加入模板"}</Button>
     </>}>
-      {!initial && <ol className="asset-template-steps"><li aria-current={step === "upload" ? "step" : undefined}>1 上传文件</li><li aria-current={step !== "upload" ? "step" : undefined}>2 确认模板</li></ol>}
+      {!initial && (
+        <ol className="arco-steps asset-template-steps" role="list" aria-label="新建模板步骤">
+          <li className={step === "upload" ? "arco-steps-item-process" : "arco-steps-item-finish"} aria-current={step === "upload" ? "step" : undefined}>
+            <span className="arco-steps-icon" aria-hidden="true">
+              {step === "upload" ? "1" : <Check size={16} />}
+            </span>
+            <span>上传文件{step !== "upload" && <span className="asset-step-status">，已完成</span>}</span>
+          </li>
+          <li aria-current={step !== "upload" ? "step" : undefined}>
+            <span className="arco-steps-icon" aria-hidden="true">2</span>
+            <span>确认模板</span>
+          </li>
+        </ol>
+      )}
       {step === "upload" && <>
         <AssetFilePicker accept={templateAccept} title="将模板文件拖拽到此处，或点击选择文件" hint="支持 Word、Markdown、JSON、TXT，单个不超过 50 MB" onFiles={chooseFile} />
         <FileQueue files={file ? [file] : []} remove={() => { setFile(null); setName(""); }} />

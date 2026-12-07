@@ -622,6 +622,7 @@ input[type="checkbox"]:not(table input):not(.resource-toolbar input):not(.asset-
   --gkx-brand-hover: #4080ff;
   --gkx-brand-active: #0e42d2;
   --gkx-brand-light: #e8f3ff;
+  --gkx-brand-disabled: #94bfff;
   --gkx-bg-page: #d8e7fc;
   --gkx-bg-surface: #ffffff;
   --gkx-bg-subtle: #f2f3f5;
@@ -1708,6 +1709,12 @@ textarea:focus-visible {
   border-color: var(--gkx-border);
   box-shadow: none;
   cursor: not-allowed;
+}
+
+.btn.primary:disabled {
+  color: #fff;
+  background: var(--gkx-brand-disabled);
+  border-color: var(--gkx-brand-disabled);
 }
 
 .icon-btn svg {
@@ -6620,15 +6627,6 @@ tbody tr:hover {
 
 .directory-editor-form .form-field {
   margin-bottom: 0;
-}
-
-.token-editor-modal .btn:disabled,
-.directory-editor-modal .btn:disabled,
-.business-item-modal .btn:disabled {
-  color: var(--gkx-text-disabled);
-  background: var(--gkx-bg-subtle);
-  border-color: var(--gkx-border);
-  cursor: not-allowed;
 }
 
 .api-document-layout {
