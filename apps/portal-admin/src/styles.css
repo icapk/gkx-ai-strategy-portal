@@ -6515,7 +6515,8 @@ tbody tr:hover {
 }
 
 .resource-management-page .resource-subtabs,
-.permission-config-page .permission-workspace-tabs {
+.permission-config-page .permission-workspace-tabs,
+.asset-skill-categories {
   width: max-content;
   height: 40px;
   min-height: 40px;
@@ -6529,7 +6530,8 @@ tbody tr:hover {
 }
 
 .resource-management-page .resource-subtabs button,
-.permission-config-page .permission-workspace-tabs button {
+.permission-config-page .permission-workspace-tabs button,
+.asset-skill-categories button {
   height: 32px;
   padding: 0 16px;
   color: var(--gkx-text-secondary);
@@ -6539,18 +6541,21 @@ tbody tr:hover {
 }
 
 .resource-management-page .resource-subtabs button:first-child,
-.permission-config-page .permission-workspace-tabs button:first-child {
+.permission-config-page .permission-workspace-tabs button:first-child,
+.asset-skill-categories button:first-child {
   border-left: 0;
 }
 
 .resource-management-page .resource-subtabs button:hover,
-.permission-config-page .permission-workspace-tabs button:hover {
+.permission-config-page .permission-workspace-tabs button:hover,
+.asset-skill-categories button:hover {
   color: var(--gkx-brand);
   background: rgba(255,255,255,.55);
 }
 
 .resource-management-page .resource-subtabs button.active,
-.permission-config-page .permission-workspace-tabs button.active {
+.permission-config-page .permission-workspace-tabs button.active,
+.asset-skill-categories button[aria-pressed="true"] {
   color: var(--gkx-brand);
   background: #fff;
   border-left-color: transparent;
@@ -6558,7 +6563,8 @@ tbody tr:hover {
 }
 
 .resource-management-page .resource-subtabs button.active + button,
-.permission-config-page .permission-workspace-tabs button.active + button {
+.permission-config-page .permission-workspace-tabs button.active + button,
+.asset-skill-categories button[aria-pressed="true"] + button {
   border-left-color: transparent;
 }
 

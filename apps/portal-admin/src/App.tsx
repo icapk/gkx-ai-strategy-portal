@@ -39,10 +39,14 @@ import { createPortal } from "react-dom";
 import "../../../assets/announcement-scroll.js";
 import "../../../assets/announcement-scroll.css";
 import "./comment-queue.css";
+import { OfficialAssets } from "./OfficialAssets";
+import { officialLibraries, officialTemplates } from "./official-assets-data";
 
 type PageKey =
   | "report-management"
   | "announcement-management"
+  | "official-knowledge"
+  | "official-templates"
   | "workflow-center"
   | "form-center"
   | "audit-content"
@@ -106,6 +110,13 @@ const navSections: NavSection[] = [
       { key: "report-management", label: "报告管理" },
       { key: "announcement-management", label: "公告管理" },
       {
+        label: "官方资产",
+        children: [
+          { key: "official-knowledge", label: "官方知识库" },
+          { key: "official-templates", label: "官方模板" },
+        ],
+      },
+      {
         label: "审核管理",
         children: [
           { key: "workflow-center", label: "流程中心" },
@@ -141,6 +152,8 @@ const allMenuItems = navSections.flatMap((section) =>
 const pageLabels: Record<PageKey, string> = {
   "report-management": "报告管理",
   "announcement-management": "公告管理",
+  "official-knowledge": "官方知识库",
+  "official-templates": "官方模板",
   "workflow-center": "流程中心",
   "form-center": "表单中心",
   "audit-content": "评论审核",
@@ -203,9 +216,11 @@ const breadcrumbParentTargets: Partial<Record<PageKey, PageKey>> = {
   "event-dashboard": "event-info",
 };
 
-const breadcrumbSections: Record<PageKey, "系统管理" | "权限管理" | "审核管理"> = {
+const breadcrumbSections: Record<PageKey, "系统管理" | "权限管理" | "审核管理" | "官方资产"> = {
   "report-management": "系统管理",
   "announcement-management": "系统管理",
+  "official-knowledge": "官方资产",
+  "official-templates": "官方资产",
   "workflow-center": "系统管理",
   "form-center": "系统管理",
   "audit-content": "审核管理",
@@ -996,12 +1011,14 @@ function ModalAlert({ tone = "info", title, children }: { tone?: FeedbackTone; t
 function Button({
   children,
   variant = "default",
+  icon: Icon,
   onClick,
   type = "button",
   disabled = false,
 }: {
   children: ReactNode;
   variant?: "primary" | "default" | "outline" | "linear" | "text" | "danger";
+  icon?: LucideIcon;
   onClick?: () => void;
   type?: "button" | "submit";
   disabled?: boolean;
@@ -1013,6 +1030,7 @@ function Button({
       : variant;
   return (
     <button type={type} className={`btn ${variant} arco-btn arco-btn-size-default arco-btn-${arcoVariant}${disabled ? " arco-btn-disabled" : ""}`} disabled={disabled} onClick={onClick}>
+      {Icon && <Icon size={16} strokeWidth={1.2} aria-hidden="true" />}
       <span>{children}</span>
     </button>
   );
@@ -1082,42 +1100,140 @@ function getOrderedActions(actions: ActionSource, disabledActions: string[] = []
   return preserveOrder ? items : items.sort((a, b) => a.priority - b.priority || a.index - b.index);
 }
 
-function ActionLinks({ actions, disabledActions = [], actionTipOverrides = {}, preserveOrder = false, onAction }: { actions: ActionSource; disabledActions?: string[]; actionTipOverrides?: Record<string, string>; preserveOrder?: boolean; onAction?: (action: string) => void }) {
-  const orderedActions = getOrderedActions(actions, disabledActions, preserveOrder);
+function partitionTableActions(actions: TableAction[], compact = false) {
+  if (!compact || actions.length < 2) return { inline: actions, overflow: [] };
+  const primary = actions.find((action) => !action.isDisabled) ?? actions[0];
+  return { inline: [primary], overflow: actions.filter((action) => action !== primary) };
+}
+
+function ActionLinks({ actions, disabledActions = [], actionTipOverrides = {}, preserveOrder = false, compact = false, onAction }: { actions: ActionSource; disabledActions?: string[]; actionTipOverrides?: Record<string, string>; preserveOrder?: boolean; compact?: boolean; onAction?: (action: string) => void }) {
+  const { inline, overflow } = partitionTableActions(getOrderedActions(actions, disabledActions, preserveOrder), compact);
+  const id = useId();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreMenu = useRef<HTMLDivElement>(null);
+  const enterMenuOnOpen = useRef(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [actionTooltip, setActionTooltip] = useState<{ content: string; left: number; top: number } | null>(null);
+  const nativeFocusGroup = "focusGroup" in HTMLElement.prototype;
+
+  const menuButtons = () => Array.from(moreMenu.current?.querySelectorAll<HTMLButtonElement>('button:not([aria-disabled="true"])') ?? []);
+  const closeMore = (restoreFocus = false) => {
+    moreMenu.current?.hidePopover();
+    if (restoreFocus) moreButton.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const closeOnScroll = (event: Event) => {
+      if (event.target instanceof Node && moreMenu.current?.contains(event.target)) return;
+      moreMenu.current?.hidePopover();
+    };
+    window.addEventListener("scroll", closeOnScroll, true);
+    window.addEventListener("resize", closeOnScroll);
+    return () => {
+      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("resize", closeOnScroll);
+    };
+  }, [moreOpen]);
+
+  const renderAction = ({ originalLabel, label, isDanger, isDisabled }: TableAction, inMenu = false) => {
+    const tip = actionTipOverrides[originalLabel] ?? (isDisabled && originalLabel === "报告删除" ? "已置顶的报告不能删除，请先取消置顶" : actionTips[originalLabel]);
+    const showTooltip = tip && !inMenu ? (target: HTMLElement) => {
+      const rect = target.getBoundingClientRect();
+      setActionTooltip({ content: tip, left: Math.max(8, Math.min(rect.left + rect.width / 2, window.innerWidth - 8)), top: rect.top - 8 });
+    } : undefined;
+    return (
+      <button
+        type="button"
+        role={inMenu && !nativeFocusGroup ? "menuitem" : undefined}
+        tabIndex={inMenu && !nativeFocusGroup ? -1 : undefined}
+        aria-label={originalLabel}
+        aria-disabled={isDisabled || undefined}
+        aria-description={inMenu ? tip : undefined}
+        className={`arco-btn arco-btn-text ${isDanger ? "danger-action arco-btn-status-danger" : ""} ${tip && !inMenu ? "has-action-tip" : ""} ${isDisabled ? "disabled-action arco-btn-disabled" : ""}`.trim()}
+        key={originalLabel}
+        title={tip}
+        onMouseEnter={showTooltip ? (event) => showTooltip(event.currentTarget) : undefined}
+        onMouseLeave={showTooltip ? () => setActionTooltip(null) : undefined}
+        onFocus={showTooltip ? (event) => showTooltip(event.currentTarget) : undefined}
+        onBlur={showTooltip ? () => setActionTooltip(null) : undefined}
+        onClick={(event) => {
+          event.stopPropagation();
+          setActionTooltip(null);
+          if (isDisabled) return;
+          if (inMenu) closeMore(true);
+          onAction?.(originalLabel);
+        }}
+      >
+        {label}
+      </button>
+    );
+  };
+
   return (
     <>
       <div className="inline-actions">
-        {orderedActions.map(({ originalLabel, label, isDanger, isDisabled }) => {
-          const tip = actionTipOverrides[originalLabel] ?? (isDisabled && originalLabel === "报告删除" ? "已置顶的报告不能删除，请先取消置顶" : actionTips[originalLabel]);
-          return (
-            <button
-              aria-label={originalLabel}
-              aria-disabled={isDisabled || undefined}
-              className={`arco-btn arco-btn-text ${isDanger ? "danger-action arco-btn-status-danger" : ""} ${tip ? "has-action-tip" : ""} ${isDisabled ? "disabled-action arco-btn-disabled" : ""}`.trim()}
-              key={originalLabel}
-              title={tip}
-              onMouseEnter={tip ? (event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setActionTooltip({ content: tip, left: Math.max(8, Math.min(rect.left + rect.width / 2, window.innerWidth - 8)), top: rect.top - 8 });
-              } : undefined}
-              onMouseLeave={tip ? () => setActionTooltip(null) : undefined}
-              onFocus={tip ? (event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setActionTooltip({ content: tip, left: Math.max(8, Math.min(rect.left + rect.width / 2, window.innerWidth - 8)), top: rect.top - 8 });
-              } : undefined}
-              onBlur={tip ? () => setActionTooltip(null) : undefined}
-              onClick={(event) => {
-                event.stopPropagation();
-                setActionTooltip(null);
-                if (isDisabled) return;
-                onAction?.(originalLabel);
+        {inline.map((action) => renderAction(action))}
+        {overflow.length > 0 && <>
+          <button
+            ref={moreButton}
+            id={`${id}-trigger`}
+            type="button"
+            className="arco-btn arco-btn-text table-more-trigger"
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            aria-controls={id}
+            {...("commandForElement" in HTMLButtonElement.prototype ? { commandFor: id, command: "toggle-popover" } : { popoverTarget: id })}
+            onClick={(event) => { event.stopPropagation(); setActionTooltip(null); enterMenuOnOpen.current = event.detail === 0; }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowDown") return;
+              event.preventDefault();
+              if (moreOpen) menuButtons()[0]?.focus({ preventScroll: true });
+              else event.currentTarget.click();
+            }}
+          >更多</button>
+          <div
+            ref={moreMenu}
+            id={id}
+            className="table-action-popover"
+            popover="auto"
+            onToggle={(event) => {
+              const menu = event.currentTarget;
+              const open = menu.matches(":popover-open");
+              setMoreOpen(open);
+              if (!open || !moreButton.current) return;
+              if (!CSS.supports("position-area: block-end")) {
+                const anchor = moreButton.current.getBoundingClientRect();
+                const bounds = menu.getBoundingClientRect();
+                const left = Math.max(8, Math.min(anchor.right - bounds.width, window.innerWidth - bounds.width - 8));
+                const top = anchor.bottom + 4 + bounds.height <= window.innerHeight - 8
+                  ? anchor.bottom + 4 : Math.max(8, anchor.top - bounds.height - 4);
+                Object.assign(menu.style, { left: `${left}px`, top: `${top}px` });
+              }
+              if (enterMenuOnOpen.current) menuButtons()[0]?.focus({ preventScroll: true });
+            }}
+          >
+            <div
+              {...{ focusgroup: "menu nomemory" }}
+              role={nativeFocusGroup ? undefined : "menu"}
+              aria-labelledby={`${id}-trigger`}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeMore(true); return; }
+                if (event.key === "Tab") { closeMore(true); return; }
+                const end = event.key === "Home" || event.key === "End";
+                const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+                if (!end && (!arrow || nativeFocusGroup)) return;
+                const buttons = menuButtons();
+                if (!buttons.length) return;
+                event.preventDefault();
+                const current = buttons.findIndex((button) => button === document.activeElement);
+                const next = end ? (event.key === "Home" ? 0 : buttons.length - 1)
+                  : (current + (event.key === "ArrowUp" ? -1 : 1) + buttons.length) % buttons.length;
+                buttons[next]?.focus({ preventScroll: true });
               }}
-            >
-              {label}
-            </button>
-          );
-        })}
+            >{overflow.map((action) => renderAction(action, true))}</div>
+          </div>
+        </>}
       </div>
       {actionTooltip && createPortal(
         <div className="action-tooltip" role="tooltip" style={{ left: actionTooltip.left, top: actionTooltip.top }}>{actionTooltip.content}</div>,
@@ -1127,17 +1243,23 @@ function ActionLinks({ actions, disabledActions = [], actionTipOverrides = {}, p
   );
 }
 
-function getActionItems(actionNode: ReactNode): TableAction[] {
-  if (isValidElement<{ actions: ActionSource; disabledActions?: string[]; preserveOrder?: boolean }>(actionNode) && actionNode.type === ActionLinks) {
-    return getOrderedActions(actionNode.props.actions, actionNode.props.disabledActions, actionNode.props.preserveOrder);
+type TableActionGroup = { items: TableAction[]; compact?: boolean };
+
+function getActionGroup(actionNode: ReactNode): TableActionGroup {
+  if (isValidElement<{ actions: ActionSource; disabledActions?: string[]; preserveOrder?: boolean; compact?: boolean }>(actionNode) && actionNode.type === ActionLinks) {
+    const { actions, disabledActions, preserveOrder, compact } = actionNode.props;
+    return { items: getOrderedActions(actions, disabledActions, preserveOrder), compact };
   }
-  return [];
+  return { items: [] };
 }
 
-function getActionColumnWidth(actionRows: TableAction[][]) {
-  return Math.max(60, ...actionRows.map((actions) => {
-    const contentWidth = actions.reduce((width, action) => width + Array.from(action.label).length * 14, 0);
-    return contentWidth + Math.max(0, actions.length - 1) * 12 + 32;
+function getActionColumnWidth(actionRows: TableActionGroup[]) {
+  return Math.max(60, ...actionRows.map(({ items, compact }) => {
+    const { inline, overflow } = partitionTableActions(items, compact);
+    const labels = inline.map((action) => action.label);
+    if (overflow.length) labels.push("更多");
+    const contentWidth = labels.reduce((width, label) => width + Array.from(label).length * 14, 0);
+    return contentWidth + Math.max(0, labels.length - 1) * 12 + 32;
   }));
 }
 
@@ -1521,6 +1643,10 @@ function DataTable<T extends Record<string, ReactNode>>({
   rows,
   actions,
   rowKey,
+  label,
+  emptyText,
+  initialPageSize = 10,
+  columnMinimums = {},
   onRowClick,
   activeRowKey,
   fullTextColumns = [],
@@ -1543,6 +1669,10 @@ function DataTable<T extends Record<string, ReactNode>>({
   rows: T[];
   actions?: (row: T) => ReactNode;
   rowKey?: (row: T, index: number) => string | number;
+  label?: string;
+  emptyText?: string;
+  initialPageSize?: number;
+  columnMinimums?: Partial<Record<string, number>>;
   onRowClick?: (row: T, index: number) => void;
   activeRowKey?: string | number | null;
   fullTextColumns?: string[];
@@ -1561,7 +1691,7 @@ function DataTable<T extends Record<string, ReactNode>>({
   sortableColumns?: string[];
   sortedColumn?: string;
 }) {
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(initialPageSize);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const [scrollState, setScrollState] = useState({ hasOverflow: false, showLeftShadow: false, showRightShadow: false });
@@ -1577,10 +1707,10 @@ function DataTable<T extends Record<string, ReactNode>>({
   const visibleRowIndexes = pageRows.map((_, index) => pageStart + index);
   const allVisibleRowsSelected = visibleRowIndexes.length > 0 && visibleRowIndexes.every((index) => selectedRows.has(index));
   const someVisibleRowsSelected = visibleRowIndexes.some((index) => selectedRows.has(index));
-  const columnWidths = columns.map((column) => columnWidthOverrides[column] ?? getColumnWidth(column, rows, fullTextColumns.includes(column)));
-  const actionRows = actions ? rows.map((row) => getActionItems(actions(row))) : [];
+  const columnWidths = columns.map((column) => columnWidthOverrides[column] ?? columnMinimums[column] ?? getColumnWidth(column, rows, fullTextColumns.includes(column)));
+  const actionRows = actions ? rows.map((row) => getActionGroup(actions(row))) : [];
   const actionColumnWidth = actions ? Math.max(actionWidth ?? 0, getActionColumnWidth(actionRows)) : 0;
-  const selectedActionRows = Array.from(selectedRows, (rowIndex) => actionRows[rowIndex]).filter((actionItems): actionItems is TableAction[] => Boolean(actionItems));
+  const selectedActionRows = Array.from(selectedRows, (rowIndex) => actionRows[rowIndex]?.items).filter((actionItems): actionItems is TableAction[] => Boolean(actionItems));
   const selectedDataRows = Array.from(selectedRows, (rowIndex) => rows[rowIndex]).filter((row): row is T => Boolean(row));
   const canBatchDelete = selectedActionRows.length > 0 && selectedActionRows.every((actionItems) => actionItems.some((action) => action.label.includes("删除") && !action.isDisabled));
   const contentColumnsWidth = columnWidths.reduce((total, width) => total + width, 0);
@@ -1681,6 +1811,9 @@ function DataTable<T extends Record<string, ReactNode>>({
     <div className={`data-table-frame ${selectable ? "is-selectable" : ""}`}>
       <div
         className={`table-wrap ${actions ? "has-actions" : ""} ${scrollState.hasOverflow ? "is-scrollable" : ""} ${scrollState.showLeftShadow ? "has-left-shadow" : ""} ${scrollState.showRightShadow ? "has-right-shadow" : ""}`}
+        role={label ? "region" : undefined}
+        aria-label={label}
+        tabIndex={label ? 0 : undefined}
         ref={tableWrapRef}
         onScroll={updateScrollState}
       >
@@ -1707,6 +1840,7 @@ function DataTable<T extends Record<string, ReactNode>>({
             </tr>
           </thead>
           <tbody>
+            {emptyText && !pageRows.length && <tr><td className="arco-table-td table-empty-cell" colSpan={columns.length + Number(selectable) + Number(Boolean(actions))}>{emptyText}</td></tr>}
             {pageRows.map((row, pageIndex) => {
               const rowIndex = pageStart + pageIndex;
               const key = rowKey?.(row, rowIndex) ?? rowIndex;
@@ -4877,7 +5011,7 @@ function PageManagement({ openModal, notify }: { openModal: OpenModal; notify: N
   const [tooltip, setTooltip] = useState<{ content: string; left: number; top: number } | null>(null);
   const tableWrapRef = useRef<HTMLDivElement>(null);
   const visibleRows = useMemo(() => getVisiblePageMenuRows(pages, expandedIds), [pages, expandedIds]);
-  const pageActionColumnWidth = getActionColumnWidth([getOrderedActions(["新建页面", "修改页面", "删除页面"])]);
+  const pageActionColumnWidth = getActionColumnWidth([{ items: getOrderedActions(["新建页面", "修改页面", "删除页面"]) }]);
 
   const updateScrollState = useCallback(() => {
     const tableWrap = tableWrapRef.current;
@@ -6244,12 +6378,12 @@ function FormField({ label, required, children }: { label: string; required?: bo
   return <div className="form-field"><label className="form-field-label" htmlFor={fieldId}>{required && <em>*</em>}{label}</label>{control}</div>;
 }
 
-function ModalHeader({ title, close }: { title: string; subtitle?: string; close: () => void }) {
-  return <header className="modal-header"><div><h2>{title}</h2></div><button type="button" aria-label="关闭对话框" onClick={close}><X size={20} /></button></header>;
+function ModalHeader({ title, subtitle, close }: { title: string; subtitle?: string; close: () => void }) {
+  return <header className="modal-header"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button type="button" aria-label="关闭对话框" onClick={close}><X size={20} /></button></header>;
 }
 
 function Sidebar({ active, setActive, collapsed, setCollapsed }: { active: PageKey; setActive: (p: PageKey) => void; collapsed: boolean; setCollapsed: (v: boolean) => void }) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ 审核管理: true, 埋点管理: true });
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ 官方资产: true, 审核管理: true, 埋点管理: true });
   return (
     <aside className={`sidebar sidebar-text-nav ${collapsed ? "collapsed" : ""}`}>
       <div className="brand">
@@ -6384,8 +6518,16 @@ function TopBar({ collapsed, onMenu, onSearch, onNavigate }: { collapsed: boolea
   );
 }
 
+const officialAssetControls = { Button, DataTable, ActionLinks, StatusTag, FormField, ModalHeader };
+export type OfficialAssetControls = typeof officialAssetControls;
+
 export default function App() {
   const [active, setActive] = useState<PageKey>(readStoredActivePage);
+  const [assetLibraries, setAssetLibraries] = useState(officialLibraries);
+  const [assetTemplates, setAssetTemplates] = useState(officialTemplates);
+  const [assetLibraryId, setAssetLibraryId] = useState<string | null>(null);
+  const assetLibrary = assetLibraries.find((library) => library.id === assetLibraryId);
+  const assetLibraryOpen = active === "official-knowledge" && assetLibrary;
   const [reportOperationRecordsOpen, setReportOperationRecordsOpen] = useState(readStoredReportOperationRecordsOpen);
   const [auditReportHistoryOpen, setAuditReportHistoryOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -6436,6 +6578,7 @@ export default function App() {
     if (key === "report-management") setReportOperationRecordsOpen(false);
     if (key === "audit-content") setAuditReportHistoryOpen(false);
     setActive(key);
+    setAssetLibraryId(null);
     setMobileOpen(false);
   };
   const returnToReportManagement = () => setReportOperationRecordsOpen(false);
@@ -6450,6 +6593,13 @@ export default function App() {
       ? <ReportOperationRecords />
       : <ReportManagement openModal={openModal} notify={notify} onOpenOperationRecords={() => setReportOperationRecordsOpen(true)} />;
     if (active === "announcement-management") return <AnnouncementManagement openModal={openModal} notify={notify} />;
+    if (active === "official-knowledge" || active === "official-templates") return (
+      <OfficialAssets
+        key={active} mode={active} ui={officialAssetControls}
+        libraries={assetLibraries} setLibraries={setAssetLibraries} templates={assetTemplates} setTemplates={setAssetTemplates}
+        library={assetLibrary} openLibrary={setAssetLibraryId} notify={notify}
+      />
+    );
     if (active === "workflow-center") return <WorkflowCenter openModal={openModal} notify={notify} />;
     if (active === "form-center") return <FormCenter key={formCenterVersion} openModal={openModal} notify={notify} onWorkspaceChange={setFormWorkspaceOpen} />;
     if (active === "audit-content") return <AuditContent historyOpen={auditReportHistoryOpen} onOpenHistory={() => setAuditReportHistoryOpen(true)} notify={notify} />;
@@ -6460,19 +6610,22 @@ export default function App() {
     if (active === "page-management") return <PageManagement openModal={openModal} notify={notify} />;
     if (active === "resource-management") return <ResourceManagement openModal={openModal} notify={notify} />;
     return <PermissionConfig notify={notify} />;
-  }, [active, auditReportHistoryOpen, formCenterVersion, reportOperationRecordsOpen]);
+  }, [active, auditReportHistoryOpen, formCenterVersion, reportOperationRecordsOpen, assetLibraries, assetTemplates, assetLibrary, notify]);
   return (
     <div className={`app-shell ${collapsed ? "is-sidebar-collapsed" : ""}`}>
       <div className={mobileOpen ? "mobile-sidebar open" : "mobile-sidebar"}><Sidebar active={active} setActive={go} collapsed={collapsed} setCollapsed={setCollapsed} /></div>
       {mobileOpen && <button className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="关闭导航" />}
       <TopBar onNavigate={go} collapsed={collapsed} onMenu={() => setMobileOpen(!mobileOpen)} onSearch={() => setCommand(true)} />
       <main className={collapsed ? "main collapsed" : "main"}>
-        <div className={`page-heading ${(active === "report-management" && reportOperationRecordsOpen) || (active === "audit-content" && auditReportHistoryOpen) ? "has-back-action" : ""}`}>
+        <div className={`page-heading ${(active === "report-management" && reportOperationRecordsOpen) || (active === "audit-content" && auditReportHistoryOpen) || assetLibraryOpen ? "has-back-action" : ""}`}>
           {active === "report-management" && reportOperationRecordsOpen && (
             <button type="button" className="breadcrumb-back" onClick={returnToReportManagement}><ChevronLeft aria-hidden="true" size={16} />返回</button>
           )}
           {active === "audit-content" && auditReportHistoryOpen && (
             <button type="button" className="breadcrumb-back" onClick={returnToAuditReports}><ChevronLeft aria-hidden="true" size={16} />返回</button>
+          )}
+          {assetLibraryOpen && (
+            <button type="button" className="breadcrumb-back" onClick={() => setAssetLibraryId(null)}><ChevronLeft aria-hidden="true" size={16} />返回</button>
           )}
           <nav className="breadcrumb" aria-label="面包屑">
             {active === "report-management" && reportOperationRecordsOpen ? (
@@ -6498,7 +6651,13 @@ export default function App() {
                     <span className="breadcrumb-separator" aria-hidden="true">/</span>
                   </>
                 )}
-                {active === "form-center" && formWorkspaceOpen ? (
+                {assetLibraryOpen ? (
+                  <>
+                    <button type="button" className="breadcrumb-link" onClick={() => setAssetLibraryId(null)}>{currentTitle}</button>
+                    <span className="breadcrumb-separator" aria-hidden="true">/</span>
+                    <span className="breadcrumb-current" aria-current="page">{assetLibraryOpen.name}</span>
+                  </>
+                ) : active === "form-center" && formWorkspaceOpen ? (
                   <>
                     <button type="button" className="breadcrumb-link" onClick={returnToFormCenter}>{currentTitle}</button>
                     <span className="breadcrumb-separator" aria-hidden="true">/</span>
