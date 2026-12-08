@@ -2947,7 +2947,7 @@
   <link rel="stylesheet" href="home-section-fidelity.css?v=20261014-1">
   <link rel="stylesheet" href="assets/header-tabs.css?v=20261012-alert">
   <link rel="stylesheet" href="assets/glass-tabs.css?v=20261011-unified-glass-2">
-  <link rel="stylesheet" href="home-hero-20261029.css?v=20261208-ai-no-report">
+  <link rel="stylesheet" href="home-hero-20261029.css?v=20261208-search-release">
   <link rel="stylesheet" href="home-content-20261031.css?v=20261031-home-spacing-1">
   <link rel="stylesheet" href="home-content-figma.css?v=20261101">
   <link rel="stylesheet" href="home-education-cards.css?v=20261101-7">
@@ -2960,7 +2960,7 @@
   <link rel="stylesheet" href="home-content-surfaces.css?v=20261101-2">
   <link rel="stylesheet" href="home-evaluation-cards.css?v=20261102-2">
   <link rel="stylesheet" href="assets/vendor/portal-arco-search.css?v=20261031-portal-release-2">
-  <link rel="stylesheet" href="search-results-fidelity.css?v=20261207-keyword-skeleton">
+  <link rel="stylesheet" href="search-results-fidelity.css?v=20261208-card-tokens">
   <link rel="stylesheet" href="ai-search-fidelity.css?v=20261031-motion-2">
   <link rel="stylesheet" href="portal-choice-controls.css?v=20261031-portal-release-2">
   <link rel="stylesheet" href="profile-content-preserved.css?v=20261102-account-menu">
@@ -3730,7 +3730,7 @@
 .qa-legend{display:flex;gap:14px;padding:0 14px 10px;color:#7b8497;font-size:11px}
 .qa-legend i{display:inline-block;width:18px;height:0;border-top:2px solid;margin-right:4px;vertical-align:middle}
 </style>
-<link rel="stylesheet" href="ai-rag-search.css?v=20261207-ai-rag">
+<link rel="stylesheet" href="ai-rag-search.css?v=20261208-source-tabs">
 </head>
 <body data-portal-scene="search">
   <header class="site-header" id="siteHeader">
@@ -4778,9 +4778,9 @@
               <p class="portal-filters-empty" id="portalFiltersEmpty">选择论文、专利、学者或报告，可使用二次筛选。</p>
               <form id="portalSearchFilters"></form>
             </div>
-            <div class="portal-keyword-filter-footer" hidden>
-              <button id="portalKeywordFilterApply" type="submit" form="portalSearchFilters">查询</button>
-              <button id="portalKeywordFilterReset" type="button">重置</button>
+            <div class="portal-mobile-filter-footer" hidden>
+              <button id="portalMobileFilterApply" type="submit" form="portalSearchFilters">查询</button>
+              <button id="portalMobileFilterReset" type="button">重置</button>
             </div>
           </aside>
           <button class="portal-filter-backdrop" id="portalFilterBackdrop" type="button" aria-label="点击遮罩关闭筛选" hidden></button>
@@ -4807,8 +4807,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
                     <span>筛选</span><b id="portalActiveFilterCount" hidden>0</b>
                   </button>
-                  <p class="portal-keyword-result-count" id="portalKeywordResultCount" hidden>0 条结果</p>
-                  <p class="portal-keyword-result-count" id="portalKeywordLoadingLabel" hidden>检索中</p>
+                  <p class="portal-keyword-loading-label" id="portalKeywordLoadingLabel" hidden>检索中</p>
                   <details class="portal-result-sort-menu"><summary title="调整结果排序"><h2 id="portalSearchResultCount">0 条结果</h2></summary><label class="portal-sort-control"><span>排序</span><select class="portal-search-sort" id="portalSearchSort"><option value="relevance">综合相关性</option><option value="latest">最新发布</option><option value="title">标题排序</option></select></label></details>
                 </div>
               </div>
@@ -5435,7 +5434,7 @@
   <script src="personal-resource-catalog.js?v=20261031-entry-fix"></script>
   <script src="personal-data-demo.js?v=20261031-entry-fix"></script>
   <script defer src="assets/vendor/gsap-3.15.0.min.js"></script>
-  <script src="search-results-motion.js?v=20261203-keyword-filter-sheet"></script>
+  <script src="search-results-motion.js?v=20261208-filter-sheet"></script>
   <script src="home-content-20261031.js?v=20261031-portal-release-2"></script>
   <script src="home-loop-motion.js?v=20261201-single-play"></script>
   <script src="assets/vendor/portal-arco-search.js?v=20261104-ai-original-presentation"></script>
@@ -5674,7 +5673,6 @@
       const portalSearchResultList = document.getElementById("portalSearchResultList");
       const portalConferenceCombined = document.getElementById("portalConferenceCombined");
       const portalSearchResultCount = document.getElementById("portalSearchResultCount");
-      const portalKeywordResultCount = document.getElementById("portalKeywordResultCount");
       const portalKeywordLoadingLabel = document.getElementById("portalKeywordLoadingLabel");
       const portalKeywordSearchSkeleton = document.getElementById("portalKeywordSearchSkeleton");
       const portalResultSortMenu = portalSearchSort.closest("details");
@@ -5686,10 +5684,10 @@
       const portalSearchLayout = portalSearchSidebar.parentElement;
       const portalSearchResults = portalSearchLayout.querySelector(".portal-search-results");
       const portalResultsHeader = portalSearchResults.querySelector(".portal-results-header");
-      const portalKeywordFilterApply = document.getElementById("portalKeywordFilterApply");
-      const portalKeywordFilterReset = document.getElementById("portalKeywordFilterReset");
-      const portalKeywordFilterFooter = portalKeywordFilterApply.parentElement;
-      const mobileKeywordLayout = window.matchMedia("(max-width: 720px)");
+      const portalMobileFilterApply = document.getElementById("portalMobileFilterApply");
+      const portalMobileFilterReset = document.getElementById("portalMobileFilterReset");
+      const portalMobileFilterFooter = portalMobileFilterApply.parentElement;
+      const mobileResultsLayout = window.matchMedia("(max-width: 720px)");
       const portalMobileFilterToggle = document.getElementById("portalMobileFilterToggle");
       const portalFilterClose = document.getElementById("portalFilterClose");
       const portalFilterBackdrop = document.getElementById("portalFilterBackdrop");
@@ -5839,7 +5837,7 @@
       let recommendationBatch = 0;
       let activeSearchType = "全部";
       const sidebarFilterStates = new Map();
-      let keywordFilterDraft = null;
+      let mobileFilterDraft = null;
       let activeHeroSearchMode = "ai";
       let activeHeroExperience = "classic";
       let activeV2HeroMode = "search";
@@ -6220,7 +6218,7 @@
 
       const BASE_SEARCH_ITEMS = [
         {
-          type: "论文", status: "可访问", date: "2021-07-01",
+          type: "论文", literatureCategory: "外文论文", status: "可访问", date: "2021-07-01",
           title: "Deep Learning for AI",
           summary: "How can neural networks learn the rich internal representations required for difficult tasks such as recognizing objects or understanding language?",
           tags: ["Representation Learning", "Deep Learning", "Neural Networks"],
@@ -6237,7 +6235,7 @@
           fulltextStatus: "仅详情", matchField: "摘要", matches: []
         },
         {
-          type: "论文", status: "可访问", date: "2026-07-12",
+          type: "论文", literatureCategory: "中文论文", status: "可访问", date: "2026-07-12",
           title: "面向科学发现的生成式智能体协作框架",
           summary: "研究提出一套可验证、可追溯的多智能体科学发现工作流，并通过材料发现任务进行系统评测。",
           tags: ["AI for Science", "智能体", "可验证推理"],
@@ -6251,7 +6249,7 @@
           ]
         },
         {
-          type: "论文", status: "可访问", date: "2026-05-21",
+          type: "论文", literatureCategory: "中文论文", status: "可访问", date: "2026-05-21",
           title: "大语言模型驱动的药物靶点发现：方法、证据与验证边界",
           summary: "综述大语言模型在靶点识别、知识关联、候选优先级排序和实验假设生成中的应用，并讨论数据偏差与验证限制。",
           tags: ["大语言模型", "药物靶点发现", "语义检索", "生命科学"],
@@ -6264,7 +6262,7 @@
           ]
         },
         {
-          type: "论文", status: "原型数据", date: "2026-05-18",
+          type: "论文", literatureCategory: "中文论文", status: "原型数据", date: "2026-05-18",
           title: "固态电池界面稳定性的多尺度建模研究",
           summary: "从材料计算、界面反应与实验表征三个层面分析固态电池界面的稳定性及失效机制。",
           tags: ["固态电池", "多尺度建模", "界面稳定性"],
@@ -6406,10 +6404,11 @@
       const SEARCH_ITEMS = BASE_SEARCH_ITEMS.concat(foreignPapers);
 
       function usesPaperChannels() {
-        return activeSearchMode === "关键词" || activeSearchMode === "关联" && resultBaseSearchMode === "关键词";
+        return activeSearchMode === "关键词" || activeSearchMode === "关联";
       }
 
       function matchesResultType(item, type) {
+        if (activeSearchMode === "关联") return type === "全部" || (item.literatureCategory || item.type) === type;
         if (type === "全部") {
           // Once the foreign-paper library is connected, aggregate its records without mixing in example papers.
           return !usesPaperChannels() || !foreignPapersAvailable || item.type !== "论文" || item.paperChannel === "外文论文";
@@ -7390,6 +7389,7 @@
         window.PortalSearchMotion?.beforeModeChange();
         const previousMode = activeSearchMode;
         activeSearchMode = SEARCH_MODE_CONFIG[mode] ? mode : "全文";
+        if (activeSearchMode !== previousMode && portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
         if (activeSearchMode !== "关键词") cancelKeywordSearch();
         if (activeSearchMode !== "AI 搜索") window.PortalAiSearch?.cancel();
         if (activeSearchMode !== "关联") resultBaseSearchMode = activeSearchMode;
@@ -7422,14 +7422,16 @@
       function setSearchType(type) {
         const tabs = [...portalSearchTypeTabs.querySelectorAll("[data-search-type]")];
         const splitPapers = usesPaperChannels();
+        if (type === "预印本数据") type = "预印本资源";
         if (splitPapers && type === "论文") type = "中文论文";
         if (!splitPapers && paperChannels.has(type)) type = "论文";
         const nextType = tabs.some((tab) => tab.dataset.searchType === type) ? type : "全部";
-        if (keywordFilterDraft && nextType !== activeSearchType) setFilterDrawer(false, false);
+        if (mobileFilterDraft && nextType !== activeSearchType) setFilterDrawer(false, false);
         activeSearchType = nextType;
         tabs.forEach((tab) => {
           const active = tab.dataset.searchType === activeSearchType;
           const label = tab.dataset.searchType;
+          if (label === "预印本资源") tab.firstElementChild.textContent = activeSearchMode === "关联" ? "预印本数据" : label;
           tab.hidden = (label === "项目" && !active) || (label === "论文" && splitPapers) || (paperChannels.has(label) && !splitPapers);
           tab.classList.toggle("is-active", active);
           tab.setAttribute("aria-selected", String(active));
@@ -8021,14 +8023,11 @@
           return `<span><b>${escapeHtml(label)}</b><i class="${negative ? "is-negative" : ""}" role="meter" aria-label="${escapeHtml(label)}${negative ? "负向" : "正向"}排序影响 ${visibleValue}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visualValue}"><em style="width:${visualValue}%"></em></i><small>${visibleValue}</small></span>`;
         }).join("");
         const activeSignalCount = [...associationInterests.values()].reduce((count, interest) => count + interest.count, 0);
-        const relevanceSortActive = portalSearchSort.value === "relevance";
         portalProfileUpdateStatus.textContent = !associationUserModel.consent
           ? "个性化关联搜索关闭，不采集行为，结果仅依据当前提问、知识关系与可核验性排序。"
           : personalizationEnabled
             ? activeSignalCount
-              ? relevanceSortActive
-                ? `用户模型由 ${activeSignalCount} 条显式信号动态计算，权重已参与综合相关性排序；可查看来源并随时纠正。`
-                : `用户模型由 ${activeSignalCount} 条显式信号动态计算；当前按${portalSearchSort.value === "latest" ? "最新发布" : "标题"}排序，模型仅影响“不再推荐”过滤和关联分展示。`
+              ? `用户模型由 ${activeSignalCount} 条显式信号动态计算，权重已参与综合相关性排序；可查看来源并随时纠正。`
               : "个性化已开启，但尚无有效信号；当前排序暂不受用户模型影响。"
             : "个性化已暂停：停止采集且排序不使用用户模型，本机已保存的模型仍可恢复。";
         if (!associationUserModel.consent) {
@@ -8263,11 +8262,7 @@
         portalAssociationSources.innerHTML = sourceCounts.size
           ? [...sourceCounts.entries()].map(([type, count]) => `<span>${escapeHtml(type)} <small>${count}</small></span>`).join("")
           : `<span>暂无召回来源</span>`;
-        const associationSortSummary = portalSearchSort.value === "latest"
-          ? "当前按最新发布排序；用户模型仅影响停止推荐过滤和关联分展示。"
-          : portalSearchSort.value === "title"
-            ? "当前按标题排序；用户模型仅影响停止推荐过滤和关联分展示。"
-            : `结果按关联强度、可核验性${personalizationEnabled && associationInterests.size ? "与已授权用户模型" : ""}排序。`;
+        const associationSortSummary = `结果按关联强度、可核验性${personalizationEnabled && associationInterests.size ? "与已授权用户模型" : ""}排序。`;
         portalAssociationFilterSummary.textContent = `候选 ${candidates.length} 条 → 按需求过滤 ${filteredItems.length} 条 → 当前展示 ${visibleItems.length} 条；${associationSortSummary}`;
         portalAssociationStatus.textContent = candidates.length
           ? `知识检索完成：已完成用户搜索、规范化、行为分析、信息处理、知识检索和分析推荐，共获得 ${filteredItems.length} 条符合当前条件的信息。`
@@ -8367,7 +8362,7 @@
       }
 
       function appliedSidebarFormData() {
-        if (!keywordFilterDraft) return new FormData(portalSearchFilters);
+        if (!mobileFilterDraft) return new FormData(portalSearchFilters);
         const data = new FormData();
         for (const [name, value] of Object.entries(sidebarValues())) {
           for (const entry of Array.isArray(value) ? value : [value ?? ""]) data.append(name, entry);
@@ -8379,12 +8374,12 @@
         const researchOptions = [...new Set(["人工智能", "信息检索", "先进材料", "生命科学", ...SEARCH_ITEMS.filter(item => item.type === "人才").flatMap(item => item.tags)])];
         const resetDisabled = getActiveFilterDescriptors().length === 0;
         const appliedValues = sidebarValues();
-        const values = keywordFilterDraft || appliedValues;
+        const values = mobileFilterDraft || appliedValues;
         window.PortalSearchControls?.updateSidebar({ type: sidebarResourceType(), values, researchOptions, resetDisabled });
         portalEmptyReset.disabled = resetDisabled;
-        portalKeywordFilterReset.disabled = !keywordFilterDraft || getActiveFilterDescriptors(values).length === 0;
-        portalKeywordFilterApply.disabled = !keywordFilterDraft || !Object.entries(appliedValues).some(([key, applied]) => {
-          const draft = keywordFilterDraft[key];
+        portalMobileFilterReset.disabled = !mobileFilterDraft || getActiveFilterDescriptors(values).length === 0;
+        portalMobileFilterApply.disabled = !mobileFilterDraft || !Object.entries(appliedValues).some(([key, applied]) => {
+          const draft = mobileFilterDraft[key];
           return Array.isArray(applied) ? applied.length !== draft.length || applied.some(value => !draft.includes(value)) : draft !== applied;
         });
       }
@@ -8394,7 +8389,7 @@
         const url = new URL(window.location.href);
         url.searchParams.set("query", portalResultSearchInput.value.trim());
         url.searchParams.set("mode", activeSearchMode);
-        if (activeSearchMode === "关联" && usesPaperChannels()) url.searchParams.set("baseMode", "关键词");
+        if (activeSearchMode === "关联" && resultBaseSearchMode === "关键词") url.searchParams.set("baseMode", "关键词");
         else url.searchParams.delete("baseMode");
         if (activeSearchType === "全部") url.searchParams.delete("type");
         else url.searchParams.set("type", activeSearchType);
@@ -8413,20 +8408,22 @@
       function updateSecondaryFilterVisibility() {
         const hasFilters = sidebarSchema().length > 0;
         const keyword = activeSearchMode === "关键词";
-        const headerContainer = keyword ? portalSearchLayout : portalSearchResults;
+        const association = activeSearchMode === "关联";
+        const sharedPanel = keyword || association;
+        const headerContainer = sharedPanel ? portalSearchLayout : portalSearchResults;
         if (portalResultsHeader.parentElement !== headerContainer) {
           if (portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
           headerContainer.prepend(portalResultsHeader);
         }
         portalSearchLayout.classList.toggle("is-keyword-results", keyword);
-        if (keyword && !hasFilters && portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
-        portalSearchSidebar.hidden = keyword && !hasFilters;
+        portalSearchLayout.classList.toggle("has-shared-results-panel", sharedPanel);
+        if (sharedPanel && !hasFilters && portalSearchSidebar.classList.contains("is-open")) setFilterDrawer(false, false);
+        portalSearchSidebar.hidden = sharedPanel && !hasFilters;
         portalMobileFilterToggle.hidden = portalSearchSidebar.hidden;
         portalSearchSidebar.dataset.empty = String(!hasFilters);
         document.getElementById("portalFiltersEmpty").hidden = hasFilters;
-        portalKeywordFilterFooter.hidden = !keyword;
-        portalResultSortMenu.hidden = keyword;
-        portalKeywordResultCount.hidden = !keyword;
+        portalMobileFilterFooter.hidden = !sharedPanel;
+        portalResultSortMenu.hidden = sharedPanel;
         updateSidebarControls();
         syncSidebarUrl();
       }
@@ -8580,16 +8577,17 @@
       function setFilterDrawer(open, restoreFocus = true) {
         if (open && portalSearchSidebar.hidden) return;
         const wasOpen = portalSearchSidebar.classList.contains("is-open");
-        if (open && !wasOpen && activeSearchMode === "关键词") keywordFilterDraft = structuredClone(sidebarValues());
-        if (!open) keywordFilterDraft = null;
+        const sharedPanel = portalSearchLayout.classList.contains("has-shared-results-panel");
+        if (open && !wasOpen && sharedPanel) mobileFilterDraft = structuredClone(sidebarValues());
+        if (!open) mobileFilterDraft = null;
         portalSearchSidebar.classList.toggle("is-open", open);
         portalFilterBackdrop.hidden = !open;
         portalMobileFilterToggle.setAttribute("aria-expanded", String(open));
         document.body.classList.toggle("has-filter-drawer", open);
         window.PortalSearchMotion?.drawerState(portalSearchSidebar, open, wasOpen);
-        if (activeSearchMode === "关键词") updateSidebarControls();
-        if (open) portalFilterClose.focus();
-        else if (restoreFocus) portalMobileFilterToggle.focus();
+        if (sharedPanel) updateSidebarControls();
+        if (open) portalFilterClose.focus({ preventScroll: true });
+        else if (restoreFocus) portalMobileFilterToggle.focus({ preventScroll: true });
       }
 
       function updateAssociationDetailsDisclosure() {
@@ -8713,7 +8711,7 @@
           if (!date) return !start && !end;
           return (!start || date >= start) && (!end || date <= end);
         };
-        const corpus = usesPaperChannels() ? SEARCH_ITEMS : BASE_SEARCH_ITEMS;
+        const corpus = activeSearchMode === "关键词" ? SEARCH_ITEMS : BASE_SEARCH_ITEMS;
         let items = corpus.filter((item) => {
           const fullSearchable = [item.title, item.summary, item.detail, item.type, item.source, item.meta, item.author, item.venue, item.personName, item.institution, item.ipc, item.applicant, item.inventor, ...item.tags, ...(item.matches || []).map((match) => match.text)].filter(Boolean).join(" ").toLocaleLowerCase("zh-CN");
           const scopedSearchable = ["标题", "仅标题"].includes(scope)
@@ -8773,7 +8771,7 @@
           return queryMatch && typeMatch && accessMatch && scopeMatch && timeMatch && reportTypeMatch && disciplineMatch && sourceMatch && secondaryMatch && associationScopeMatch && adoptedMatch && userModelMatch;
         });
 
-        const resultSort = activeSearchMode === "关键词" ? "relevance" : portalSearchSort.value;
+        const resultSort = activeSearchMode === "关键词" || activeSearchMode === "关联" ? "relevance" : portalSearchSort.value;
         if (resultSort === "latest") {
           items = items.sort((a, b) => b.date.localeCompare(a.date));
         } else if (resultSort === "title") {
@@ -8964,8 +8962,7 @@
         activeSearchPage = Math.min(activeSearchPage, totalPages);
         const start = (activeSearchPage - 1) * SEARCH_PAGE_SIZE;
         const visibleItems = items.slice(start, start + SEARCH_PAGE_SIZE);
-        const resultCount = activeSearchMode === "关键词" ? portalKeywordResultCount : portalSearchResultCount;
-        resultCount.innerHTML = `<strong>${items.length}</strong> 条结果`;
+        if (!portalResultSortMenu.hidden) portalSearchResultCount.innerHTML = `<strong>${items.length}</strong> 条结果`;
         portalSearchResultRange.textContent = items.length
           ? `当前显示第 ${start + 1}–${start + visibleItems.length} 条 · ${activeSearchType === "全部" ? "全部资源" : activeSearchType}`
           : `当前条件下没有${activeSearchType === "全部" ? "" : activeSearchType}结果`;
@@ -9028,7 +9025,18 @@
         Object.entries(SURFACES).forEach(([key, node]) => {
           node.hidden = key !== name;
         });
-        if (name === "search") syncSidebarUrl();
+        if (name === "search") {
+          syncSidebarUrl();
+          if (activeSearchMode === "关联") {
+            const tab = portalSearchTypeTabs.querySelector('[aria-selected="true"]');
+            if (tab) {
+              const tabBounds = tab.getBoundingClientRect();
+              const listBounds = portalSearchTypeTabs.getBoundingClientRect();
+              portalSearchTypeTabs.scrollLeft += Math.min(0, tabBounds.left - listBounds.left)
+                + Math.max(0, tabBounds.right - listBounds.right);
+            }
+          }
+        }
         const isHome = name === "home";
         const isHomeArea = isHome || name === "search" || name === "info";
         homeNavTab.classList.toggle("is-active", isHomeArea);
@@ -9592,8 +9600,8 @@
         onFilterRemove: clearFilterDescriptor,
         onFiltersClear: resetSidebarFilters,
         onSidebarChange(key, value) {
-          if (keywordFilterDraft) {
-            keywordFilterDraft[key] = value;
+          if (mobileFilterDraft) {
+            mobileFilterDraft[key] = value;
             updateSidebarControls();
             return;
           }
@@ -9605,6 +9613,10 @@
         onSearchReturn() {
           const button = document.getElementById("portalSearchReturn");
           button.classList.add("is-returning");
+          if (activeSearchMode === "AI 搜索" && searchResultsPage.dataset.ragMounted) {
+            window.location.href = "index.html";
+            return;
+          }
           const url = new URL(window.location.href);
           ["query", "mode", "baseMode", "type", "scope"].forEach(key => url.searchParams.delete(key));
           history.replaceState(null, "", url);
@@ -9615,7 +9627,7 @@
           if (page === activeSearchPage) return;
           activeSearchPage = page;
           renderSearchResults();
-          (activeSearchMode === "关键词" ? portalSearchLayout : portalSearchResults).scrollIntoView({
+          (portalSearchLayout.classList.contains("has-shared-results-panel") ? portalSearchLayout : portalSearchResults).scrollIntoView({
             block: "start", behavior: reduceCarouselMotion.matches ? "auto" : "smooth"
           });
         },
@@ -10233,15 +10245,15 @@
       });
       portalSearchFilters.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (!keywordFilterDraft || portalKeywordFilterApply.disabled) return;
-        sidebarFilterStates.set(activeSearchType, keywordFilterDraft);
+        if (!mobileFilterDraft || portalMobileFilterApply.disabled) return;
+        sidebarFilterStates.set(activeSearchType, mobileFilterDraft);
         activeSearchPage = 1;
         setFilterDrawer(false);
         renderSearchResults();
       });
-      portalKeywordFilterReset.addEventListener("click", () => {
-        if (!keywordFilterDraft) return;
-        keywordFilterDraft = sidebarDefaults();
+      portalMobileFilterReset.addEventListener("click", () => {
+        if (!mobileFilterDraft) return;
+        mobileFilterDraft = sidebarDefaults();
         updateSidebarControls();
       });
       portalSearchReset.addEventListener("click", resetSidebarFilters);
@@ -11269,7 +11281,7 @@
       window.addEventListener("resize", () => {
         closeSearchPanel();
         closeUtilityMenu();
-        if (activeSearchMode === "关键词" && !mobileKeywordLayout.matches && portalSearchSidebar.classList.contains("is-open")) {
+        if (portalSearchLayout.classList.contains("has-shared-results-panel") && !mobileResultsLayout.matches && portalSearchSidebar.classList.contains("is-open")) {
           setFilterDrawer(false, false);
         } else if (!window.matchMedia("(max-width: 860px)").matches && portalSearchSidebar.classList.contains("is-open")) {
           portalSearchSidebar.classList.remove("is-open");
@@ -11333,35 +11345,27 @@
   </script>
   <script src="personal-entry.js?v=20261031-entry-fix"></script>
   <script defer src="assets/portal-back-to-top.js?v=20261201-corner-icons"></script>
-<style>
-/* AI 搜索重构 2026-12-07：用 RAG 工作区替换原 AI 内容区，外层布局不变 */
-#portalAiWorkspace { display: none !important; }
-#searchResultsPage.ai-rag-mode > .portal-search-shell { display: none !important; }
-#searchResultsPage.ai-rag-mode { padding: 0 !important; background: #f5f7fa !important; }
-#searchResultsPage.ai-rag-mode > div.rag-mount.rag-mount { display: block !important; width: min(calc(100% - 48px), 1240px) !important; margin: 0 auto !important; padding: 20px 0 40px !important; }
-#searchResultsPage.ai-rag-mode > div.rag-mount.rag-mount .ai-rag-workspace { display: block !important; width: 100% !important; max-width: none !important; min-height: auto !important; padding: 0 !important; }
-</style>
 <script src="keyword-ai-demo-fixtures.js?v=20261207-ai-rag"></script>
-<script src="ai-rag-search.js?v=20261207-ai-rag"></script>
+<script src="ai-rag-search.js?v=20261208-source-tabs"></script>
 <script>
 (function () {
   function boot() {
     var host = document.getElementById("searchResultsPage");
-    if (!host || !window.PortalAiRagSearch || !window.PortalAiDemoFixtures) return;
+    var shell = host?.querySelector(".portal-search-shell");
+    if (!shell || !window.PortalAiRagSearch || !window.PortalAiDemoFixtures) return;
     if (host.dataset.ragMounted) return;
-    host.dataset.ragMounted = "1";
-    host.classList.add("ai-rag-mode");
     var container = document.createElement("div");
     container.className = "rag-mount";
-    host.appendChild(container);
+    shell.appendChild(container);
     window.__ragSearch = window.PortalAiRagSearch.create({
       host: container,
       records: window.PortalAiDemoFixtures.records,
-      onSubmit: function (value) { window.__ragSearch && window.__ragSearch.submit(value); },
-      onHome: function () { window.location.href = "index.html"; }
+      onSubmit: function (value) { window.__ragSearch && window.__ragSearch.submit(value); }
     });
+    host.dataset.ragMounted = "1";
     var lastQuery = "";
     function syncFromUrl() {
+      if (host.hidden || !host.classList.contains("is-ai")) return;
       var params = new URLSearchParams(window.location.search);
       var q = params.get("query") || "";
       if (!q || q === lastQuery) return;

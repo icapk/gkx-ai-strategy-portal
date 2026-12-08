@@ -32,6 +32,9 @@ body:has(#announcementBar[data-announcement-leaving]) .mg-hero {
   --portal-search-secondary: #4e5969;
   --portal-search-muted: #86909c;
   --portal-search-line: #e5e6eb;
+  --portal-search-card-radius: 8px;
+  --portal-search-card-border: 1px solid #f2f3f5;
+  --portal-search-field-radius: 12px;
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -132,7 +135,7 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
   gap: 12px;
   align-items: stretch;
   border: 1px solid #fff;
-  border-radius: 12px;
+  border-radius: var(--portal-search-field-radius);
   margin: 0;
   padding: 12px 16px;
   background: rgba(255, 255, 255, 0.8);
@@ -345,7 +348,7 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
 .portal-report-hit-more.is-open .portal-report-extra-hits { animation: portal-report-more-in 180ms ease; }
 @keyframes portal-report-more-in { from { opacity: 0.7; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 
-.portal-search-page .portal-search-results { position: relative; top: auto; display: block; height: auto; min-width: 0; min-height: 0; max-height: none; overflow: hidden; scroll-margin-top: calc(var(--header-height) + 16px); border: 1px solid #f2f3f5; border-radius: 8px; background: #fff; }
+.portal-search-page .portal-search-results { position: relative; top: auto; display: block; height: auto; min-width: 0; min-height: 0; max-height: none; overflow: hidden; scroll-margin-top: calc(var(--header-height) + 16px); border: var(--portal-search-card-border); border-radius: var(--portal-search-card-radius); background: #fff; }
 .portal-search-page .portal-results-header { position: relative; flex: 0 0 auto; border-bottom: 1px solid #e5e6eb; border-radius: 8px 8px 0 0; margin: 0; padding: 16px 16px 0; background: #fff; }
 .portal-search-page .portal-results-heading-row { flex-direction: row; align-items: flex-start; gap: 16px; }
 .portal-search-page .portal-search-type-tabs { display: flex; width: auto; min-width: 0; flex: 1 1 0; align-items: flex-start; justify-content: flex-start; gap: 24px; overflow-x: auto; margin: 0; border: 0; padding: 0; background: transparent; scrollbar-width: none; }
@@ -646,34 +649,33 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
   .portal-search-page .portal-search-button[aria-busy="true"]::after { animation: none; }
 }
 
-/* The keyword tabs and results share one panel. */
-.portal-search-page .portal-search-layout.is-keyword-results {
+/* The resource tabs, filters, and results share one panel. */
+.portal-search-page .portal-search-layout.has-shared-results-panel {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0;
   scroll-margin-top: calc(var(--header-height) + 16px);
-  border: 1px solid #f2f3f5;
-  border-radius: 8px;
+  border: var(--portal-search-card-border);
+  border-radius: var(--portal-search-card-radius);
   background: #fff;
 }
-.is-keyword-results > .portal-results-header {
+.has-shared-results-panel > .portal-results-header {
   grid-column: 1 / -1;
   border-radius: 0;
   background: transparent;
 }
-.portal-search-page .is-keyword-results > .portal-search-results {
+.portal-search-page .has-shared-results-panel > .portal-search-results {
   grid-column: 2;
   align-self: stretch;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.portal-keyword-result-count { margin: 0; color: #1d2129; font-size: 14px; line-height: 22px; white-space: nowrap; }
-.portal-keyword-result-count strong { color: #165dff; font-weight: 500; }
-.portal-keyword-filter-footer { display: none; }
+.portal-keyword-loading-label { margin: 0; color: #1d2129; font-size: 14px; line-height: 22px; white-space: nowrap; }
+.portal-mobile-filter-footer { display: none; }
 
 @media (min-width: 721px) {
-  .portal-search-page .portal-search-layout.is-keyword-results { overflow: clip; }
-  .portal-search-page .is-keyword-results > .portal-search-sidebar {
+  .portal-search-page .portal-search-layout.has-shared-results-panel { overflow: clip; }
+  .portal-search-page .has-shared-results-panel > .portal-search-sidebar {
     grid-column: 1;
     width: 226px;
     min-height: 0;
@@ -682,17 +684,17 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
     background: transparent;
     box-shadow: none;
   }
-  .is-keyword-results .portal-filter-panel-body { min-height: 0; background: transparent; }
-  .portal-search-page .is-keyword-results > .portal-search-sidebar:not([hidden]) ~ .portal-search-results { border-inline-start: 1px solid #e5e6eb; }
+  .has-shared-results-panel .portal-filter-panel-body { min-height: 0; background: transparent; }
+  .portal-search-page .has-shared-results-panel > .portal-search-sidebar:not([hidden]) ~ .portal-search-results { border-inline-start: 1px solid #e5e6eb; }
 }
 @media (721px <= width <= 1000px) {
-  .portal-search-page .is-keyword-results > .portal-search-sidebar { width: 206px; }
+  .portal-search-page .has-shared-results-panel > .portal-search-sidebar { width: 206px; }
 }
 @media (max-width: 720px) {
-  .is-keyword-results .portal-keyword-result-count,
-  .is-keyword-results .portal-results-controls:has(> .portal-mobile-filter-toggle[hidden]),
-  .portal-search-page .is-keyword-results .portal-search-reset { display: none; }
-  .portal-search-page .is-keyword-results > .portal-search-sidebar {
+  .has-shared-results-panel .portal-keyword-loading-label,
+  .has-shared-results-panel .portal-results-controls:has(> .portal-mobile-filter-toggle[hidden]),
+  .portal-search-page .has-shared-results-panel .portal-search-reset { display: none; }
+  .portal-search-page .has-shared-results-panel > .portal-search-sidebar {
     inset: auto 0 0;
     width: 100%;
     max-height: min(80vh, calc(100vh - var(--header-height)));
@@ -704,20 +706,21 @@ body:has(#searchResultsPage:not([hidden])) #siteHeader::before {
     background: #fff;
     box-shadow: 0 -6px 24px rgba(29, 33, 41, .14);
   }
-  .portal-search-page .is-keyword-results > .portal-search-sidebar:is(.is-open, .is-closing) { display: flex; flex-direction: column; }
-  .is-keyword-results .portal-filter-panel-header { flex: 0 0 auto; padding-inline: 0; }
-  .is-keyword-results .portal-filter-panel-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .portal-search-page .is-keyword-results #portalSearchFilters { padding-inline: 0; }
-  .is-keyword-results .portal-keyword-filter-footer { display: grid; flex: 0 0 auto; gap: 8px; border-top: 1px solid #f2f3f5; padding-top: 12px; }
-  .portal-keyword-filter-footer button { min-height: 44px; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: 500; }
-  #portalKeywordFilterApply { color: #fff; background: #165dff; }
-  #portalKeywordFilterReset { color: #4e5969; background: transparent; }
-  #portalKeywordFilterApply:disabled { color: #a9b1bd; background: #f7f8fa; }
-  #portalKeywordFilterReset:disabled { color: #a9b1bd; }
+  .portal-search-page .has-shared-results-panel > .portal-search-sidebar:is(.is-open, .is-closing) { display: flex; flex-direction: column; }
+  .has-shared-results-panel .portal-filter-panel-header { flex: 0 0 auto; padding-inline: 0; }
+  .has-shared-results-panel .portal-filter-panel-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .portal-search-page .has-shared-results-panel #portalSearchFilters { padding-inline: 0; }
+  .has-shared-results-panel .portal-mobile-filter-footer { display: grid; flex: 0 0 auto; gap: 8px; border-top: 1px solid #f2f3f5; padding-top: 12px; }
+  .portal-mobile-filter-footer button { min-height: 44px; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: 500; }
+  #portalMobileFilterApply { color: #fff; background: #165dff; }
+  #portalMobileFilterReset { color: #4e5969; background: transparent; }
+  #portalMobileFilterApply:disabled { color: #a9b1bd; background: #f7f8fa; }
+  #portalMobileFilterReset:disabled { color: #a9b1bd; }
+  .portal-search-page .has-shared-results-panel:not(.is-keyword-results) .portal-filter-close { width: 40px; height: 40px; }
 }
 
 /* Keep the keyword search header and facets in place as results load. */
-.is-keyword-loading :is(#portalKeywordResultCount, #portalSearchResultRange, #portalSearchResultList, #portalSearchEmpty, #portalConferenceCombined, #portalSearchPagination) {
+.is-keyword-loading :is(#portalSearchResultRange, #portalSearchResultList, #portalSearchEmpty, #portalConferenceCombined, #portalSearchPagination) {
   display: none;
 }
 

@@ -128,6 +128,8 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
 }
 
 .mg-hero .mg-search-card {
+  --mg-search-surface-color: rgba(255, 255, 255, 0.8);
+  --mg-search-surface-radius: 12px;
   width: 100%;
   height: 225px;
   min-height: 225px;
@@ -150,19 +152,19 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   pointer-events: none;
 }
 
-/* The selected tab is content-sized rather than stretched with the SVG panel. */
 .mg-hero .mg-search-card::before {
   position: absolute;
   top: 50px;
   right: 8px;
   bottom: 8px;
   left: 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
+  border-radius: var(--mg-search-surface-radius);
+  background: var(--mg-search-surface-color);
   content: "";
 }
 
-.mg-hero .mg-search-card[data-search-mode="keyword"]::before {
+/* The first visible tab meets the panel's left edge. */
+.mg-hero .mg-search-card[data-search-experience="classic"]:has(#mgHeroSearchModes > :nth-child(1 of [role="tab"]:not([hidden]))[aria-selected="true"])::before {
   border-top-left-radius: 0;
 }
 
@@ -211,9 +213,13 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   line-height: 24px;
 }
 
-.mg-hero .mg-search-mode-tab.is-active {
-  background: rgba(255, 255, 255, 0.8);
+.mg-hero .mg-search-mode-tab[aria-selected="true"] {
+  background: var(--mg-search-surface-color);
   color: #165dff;
+  font-weight: 500;
+}
+
+#mgHeroSearchModes > .mg-search-mode-tab {
   font-weight: 500;
 }
 
@@ -221,79 +227,30 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   content: none;
 }
 
-.mg-hero .mg-search-card[data-search-mode="keyword"] .mg-search-mode-tab[data-hero-search-mode="keyword"]::after {
+#mgHeroSearchModes > [role="tab"][aria-selected="true"]:not([hidden])::after,
+#mgHeroSearchModes > [aria-selected="true"]:nth-child(n + 2 of [role="tab"]:not([hidden]))::before {
   position: absolute;
-  top: auto;
-  right: -12px;
-  bottom: 0;
-  left: auto;
   display: block;
-  width: 12px;
-  height: 12px;
+  width: var(--mg-search-surface-radius);
+  height: var(--mg-search-surface-radius);
   border-radius: 0;
-  background: radial-gradient(circle at 100% 0, transparent 12px, rgba(255, 255, 255, 0.8) 12px);
-  opacity: 1;
   pointer-events: none;
   content: "";
+}
+
+#mgHeroSearchModes > [role="tab"][aria-selected="true"]:not([hidden])::after {
+  inset: auto calc(-1 * var(--mg-search-surface-radius)) 0 auto;
+  background: radial-gradient(circle at 100% 0, transparent var(--mg-search-surface-radius), var(--mg-search-surface-color) var(--mg-search-surface-radius));
+}
+
+#mgHeroSearchModes > [aria-selected="true"]:nth-child(n + 2 of [role="tab"]:not([hidden]))::before {
+  inset: auto auto 0 calc(-1 * var(--mg-search-surface-radius));
+  background: radial-gradient(circle at 0 0, transparent var(--mg-search-surface-radius), var(--mg-search-surface-color) var(--mg-search-surface-radius));
 }
 
 .mg-hero .mg-search-mode-tab:focus-visible {
   outline: 2px solid #165dff;
   outline-offset: -4px;
-}
-
-/* Give the content panel its own 12px corner when the second tab is selected. */
-.mg-hero .mg-search-card[data-search-mode="ai"] {
-  background: #e8f3ff;
-  box-shadow: 0 4px 12px rgba(76, 123, 165, 0.08);
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-surface {
-  visibility: hidden;
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"]::before {
-  position: absolute;
-  top: 50px;
-  right: 8px;
-  bottom: 8px;
-  left: 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
-  content: "";
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="keyword"] {
-  background: #e8f3ff;
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="ai"] {
-  background: rgba(255, 255, 255, 0.8);
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="ai"]::before,
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="ai"]::after {
-  position: absolute;
-  top: auto;
-  bottom: 0;
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 0;
-  opacity: 1;
-  pointer-events: none;
-  content: "";
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="ai"]::before {
-  left: -12px;
-  background: radial-gradient(circle at 0 0, transparent 12px, rgba(255, 255, 255, 0.8) 12px);
-}
-
-.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-mode-tab[data-hero-search-mode="ai"]::after {
-  right: -12px;
-  left: auto;
-  background: radial-gradient(circle at 100% 0, transparent 12px, rgba(255, 255, 255, 0.8) 12px);
 }
 
 /* AI 搜索下不展示「写报告」入口，仅保留四个场景标签 */
@@ -762,51 +719,8 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
     box-shadow: none;
   }
 
-  .mg-hero .mg-search-card[data-search-mode="ai"] {
-    box-shadow: none;
-  }
-
   .mg-hero #mgClassicSearchModeRow {
     padding: 0;
-  }
-
-  .mg-hero .mg-search-card::before {
-    position: absolute;
-    top: 50px;
-    right: 8px;
-    bottom: 8px;
-    left: 8px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.8);
-    content: "";
-  }
-
-  .mg-hero .mg-search-surface {
-    display: none;
-  }
-
-  .mg-hero .mg-search-mode-tab.is-active {
-    background: rgba(255, 255, 255, 0.8);
-  }
-
-  .mg-hero .mg-search-card[data-search-mode="keyword"]::before {
-    border-top-left-radius: 0;
-  }
-
-  .mg-hero .mg-search-card[data-search-mode="keyword"] .mg-search-mode-tab[data-hero-search-mode="keyword"]::after {
-    position: absolute;
-    top: auto;
-    right: -12px;
-    bottom: 0;
-    left: auto;
-    display: block;
-    width: 12px;
-    height: 12px;
-    border-radius: 0;
-    background: radial-gradient(circle at 100% 0, transparent 12px, rgba(255, 255, 255, 0.8) 12px);
-    opacity: 1;
-    pointer-events: none;
-    content: "";
   }
 
   .mg-hero .mg-simulation-strip {

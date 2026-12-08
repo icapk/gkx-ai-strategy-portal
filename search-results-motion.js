@@ -412,6 +412,7 @@
     }).observe(query);
   }
   function drawerState(node, open, wasOpen) {
+    const currentTransform = drawerAnimation && drawerElement === node ? getComputedStyle(node).transform : null;
     drawerAnimation?.cancel();
     drawerAnimation = null;
     node.classList.remove("is-closing");
@@ -420,12 +421,12 @@
     drawerElement = node;
     if (!mobile || reduced.matches || (!open && !wasOpen)) return;
     if (!open) node.classList.add("is-closing");
-    const keyword = node.parentElement.classList.contains("is-keyword-results");
-    const closed = keyword ? "translateY(100%)" : "translateX(-12px)";
-    const closing = keyword ? closed : "translateX(-8px)";
+    const sheet = node.parentElement.classList.contains("has-shared-results-panel");
+    const closed = sheet ? "translateY(100%)" : "translateX(-12px)";
+    const closing = sheet ? closed : "translateX(-8px)";
     const animation = node.animate(open
-      ? [{ opacity: keyword ? 1 : 0, transform: closed }, { opacity: 1, transform: "none" }]
-      : [{ opacity: 1, transform: "none" }, { opacity: keyword ? 1 : 0, transform: closing }],
+      ? [{ opacity: sheet ? 1 : 0, transform: currentTransform || closed }, { opacity: 1, transform: "none" }]
+      : [{ opacity: 1, transform: currentTransform || "none" }, { opacity: sheet ? 1 : 0, transform: closing }],
       { duration: open ? 220 : 180, easing: ease, fill: "backwards" });
     drawerAnimation = animation;
     animation.finished.then(() => {
