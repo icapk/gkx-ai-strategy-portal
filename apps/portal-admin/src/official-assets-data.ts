@@ -7,7 +7,7 @@ export type KnowledgeFile = AssetFileInfo & {
 export type OfficialLibrary = {
   id: string; name: string; description: string; updatedAt: string; published: boolean; files: KnowledgeFile[];
 };
-export type OutlineModule = { id: string; name: string; skills: string[] };
+export type OutlineModule = { id: string; name: string; skill: string | null };
 export type OutlineChapter = OutlineModule & { children: OutlineModule[] };
 export type TemplateOutline = { title: OutlineModule; chapters: OutlineChapter[]; ending: OutlineModule };
 export type OfficialTemplate = {
@@ -34,8 +34,8 @@ export function assetFileKind(name: string) {
   return kinds[extension] ?? extension.toUpperCase();
 }
 
-export function outlineModule(name: string, skills: string[] = []): OutlineModule {
-  return { id: crypto.randomUUID(), name, skills };
+export function outlineModule(name: string): OutlineModule {
+  return { id: crypto.randomUUID(), name, skill: null };
 }
 
 function makeOutline(name: string, chapters: string[]): TemplateOutline {
@@ -534,9 +534,9 @@ export function demoTemplate(name: string, file: AssetFileInfo): OfficialTemplat
   const example = generationExamples.find((rule) => rule.match.test(fileBase));
   const outline = makeOutline(fileBase, example?.chapters ?? ["背景与目的", "主要情况", "分析判断", "结论与建议"]);
   const recommended = example?.skills ?? ["研究报告写作", "证据核验"];
-  outline.title.skills = ["研究报告写作"];
-  outline.ending.skills = ["研究报告写作"];
-  outline.chapters.forEach((chapter, index) => { chapter.skills = [recommended[index % recommended.length]]; });
+  outline.title.skill = "研究报告写作";
+  outline.ending.skill = "研究报告写作";
+  outline.chapters.forEach((chapter, index) => { chapter.skill = recommended[index % recommended.length]; });
   outline.chapters[0].children = [outlineModule("研究范围"), outlineModule("分析框架")];
   const kind = fileBase.match(/报告|规划|方案|简报|综述|总结|周报|建议书/)?.[0] ?? "报告";
   return {

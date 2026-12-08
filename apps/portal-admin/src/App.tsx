@@ -6500,7 +6500,7 @@ function TopBar({ collapsed, onMenu, onSearch, onNavigate }: { collapsed: boolea
   const [profile, setProfile] = useState(false);
   return (
     <header className={`topbar ${collapsed ? "wide" : ""}`}>
-      <button className="mobile-menu" onClick={onMenu}><Menu size={20} /></button>
+      <button type="button" className="mobile-menu" aria-label="打开后台导航" onClick={onMenu}><Menu size={20} aria-hidden="true" /></button>
       <button className="global-search" onClick={onSearch}><span>搜索菜单</span><kbd>⌘ K</kbd></button>
       <div className="top-actions">
         <button className="top-link"><MessageSquareMore size={16} /><span>帮助</span></button>
@@ -6522,6 +6522,7 @@ const officialAssetControls = { Button, DataTable, ActionLinks, StatusTag, FormF
 export type OfficialAssetControls = typeof officialAssetControls;
 
 export default function App() {
+  const isPortalEmbedded = window.parent !== window && new URLSearchParams(window.location.search).get("embed") === "portal";
   const [active, setActive] = useState<PageKey>(readStoredActivePage);
   const [assetLibraries, setAssetLibraries] = useState(officialLibraries);
   const [assetTemplates, setAssetTemplates] = useState(officialTemplates);
@@ -6612,7 +6613,7 @@ export default function App() {
     return <PermissionConfig notify={notify} />;
   }, [active, auditReportHistoryOpen, formCenterVersion, reportOperationRecordsOpen, assetLibraries, assetTemplates, assetLibrary, notify]);
   return (
-    <div className={`app-shell ${collapsed ? "is-sidebar-collapsed" : ""}`}>
+    <div className={`app-shell${collapsed ? " is-sidebar-collapsed" : ""}${isPortalEmbedded ? " is-portal-embedded" : ""}`}>
       <div className={mobileOpen ? "mobile-sidebar open" : "mobile-sidebar"}><Sidebar active={active} setActive={go} collapsed={collapsed} setCollapsed={setCollapsed} /></div>
       {mobileOpen && <button className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="关闭导航" />}
       <TopBar onNavigate={go} collapsed={collapsed} onMenu={() => setMobileOpen(!mobileOpen)} onSearch={() => setCommand(true)} />

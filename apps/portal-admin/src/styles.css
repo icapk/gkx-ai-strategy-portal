@@ -8764,6 +8764,19 @@ tbody tr:hover {
 /* Text-only navigation: shared typography and states across both menu levels. */
 .app-shell { --sidebar-collapsed-width: 168px; }
 
+.app-shell.is-portal-embedded { --topbar-height: 0px; }
+.is-portal-embedded .topbar,
+.is-portal-embedded .sidebar .brand,
+.is-portal-embedded .sidebar-fold { display: none; }
+.is-portal-embedded .sidebar nav { top: var(--space-small); }
+.is-portal-embedded .main { top: var(--topbar-height); }
+
+@media (max-width: 900px) {
+  .app-shell.is-portal-embedded { --topbar-height: 48px; }
+  .is-portal-embedded .topbar { display: flex; height: var(--topbar-height); }
+  .is-portal-embedded .topbar > :not(.mobile-menu) { display: none; }
+}
+
 .sidebar-text-nav .nav-section-block { margin: 0; gap: 4px; }
 .sidebar-text-nav .nav-section-block + .nav-section-block { margin-top: 4px; }
 .sidebar-text-nav .group-button,

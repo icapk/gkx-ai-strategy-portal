@@ -175,7 +175,7 @@ function SkillDetail({ ui, skill, selected, choose, close }: { ui: OfficialAsset
 }
 
 function SkillPicker({ ui, initial, close, save }: {
-  ui: OfficialAssetControls; initial: string[]; close: () => void; save: (values: string[]) => void;
+  ui: OfficialAssetControls; initial: string | null; close: () => void; save: (value: string | null) => void;
 }) {
   const { Button } = ui;
   const [chosen, setChosen] = useState(initial);
@@ -189,15 +189,13 @@ function SkillPicker({ ui, initial, close, save }: {
     && [skill.name, skill.desc, ...skill.tags].join(" ").toLowerCase().includes(search));
   if (sort === "使用最多") matching.sort((a, b) => parseFloat(b.calls) - parseFloat(a.calls));
   if (sort === "最近更新") matching.sort((a, b) => b.updated.localeCompare(a.updated));
-  const toggle = (name: string) => setChosen((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name]);
-
   return <>
-    <AssetDialog ui={ui} title="配置 Skill" width={960} close={close} footer={<>
+    <AssetDialog ui={ui} title="配置 Skill" subtitle="最多选择 1 个 Skill，选择新项会替换当前选择。" width={960} close={close} footer={<>
       <Button variant="outline" onClick={close}>取消</Button><Button variant="primary" onClick={() => { save(chosen); close(); }}>确认</Button>
     </>}>
-      <div className="asset-selected-skills"><span>当前配置：</span>{chosen.length ? chosen.map((name) => (
-        <span className="asset-skill-chip" key={name}>{name}<button type="button" aria-label={`移除 ${name}`} onClick={() => toggle(name)}><X size={12} /></button></span>
-      )) : <span>暂无</span>}</div>
+      <div className="asset-selected-skills"><span>当前配置：</span>{chosen ? (
+        <span className="asset-skill-chip">{chosen}<button type="button" aria-label={`移除 ${chosen}`} onClick={() => setChosen(null)}><X size={12} aria-hidden="true" /></button></span>
+      ) : <span>暂无</span>}</div>
       <h3 className="asset-section-title">Skill 广场</h3>
       <div className="resource-subtabs asset-skill-categories" role="group" aria-label="Skill 分类">{categories.map((name) => (
         <button type="button" key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>
@@ -206,15 +204,20 @@ function SkillPicker({ ui, initial, close, save }: {
         <input className="filter-control" type="search" aria-label="搜索 Skill" placeholder="搜索 Skill" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
         <select className="filter-control" aria-label="Skill 排序" value={sort} onChange={(event) => setSort(event.target.value)}>{["默认排序", "使用最多", "最近更新"].map((option) => <option key={option}>{option}</option>)}</select>
       </div>
-      <div className="asset-skill-grid">{matching.length ? matching.map((skill) => (
-        <article className="asset-skill-card" key={skill.id}>
-          <button type="button" className="asset-name-link" onClick={() => setDetail(skill)}>{skill.name}</button>
-          <p>{skill.desc}</p>
-          <div className="asset-skill-card-action"><button className={`btn ${chosen.includes(skill.name) ? "text" : "default"}`} type="button" aria-pressed={chosen.includes(skill.name)} onClick={() => toggle(skill.name)}>{chosen.includes(skill.name) ? "已选择" : "选择"}</button></div>
-        </article>
-      )) : <p>没有匹配的 Skill</p>}</div>
+      <div className="asset-skill-grid">{matching.length ? matching.map((skill) => {
+        const selected = chosen === skill.name;
+        return (
+          <article className="asset-skill-card" key={skill.id}>
+            <button type="button" className="asset-name-link" onClick={() => setDetail(skill)}>{skill.name}</button>
+            <p>{skill.desc}</p>
+            <div className="asset-skill-card-action">
+              <button className={`btn ${selected ? "text" : "default"}`} type="button" aria-label={`选择 ${skill.name}`} aria-pressed={selected} onClick={() => setChosen(selected ? null : skill.name)}>{selected ? "已选择" : "选择"}</button>
+            </div>
+          </article>
+        );
+      }) : <p>没有匹配的 Skill</p>}</div>
     </AssetDialog>
-    {detail && <SkillDetail ui={ui} skill={detail} selected={chosen.includes(detail.name)} choose={() => toggle(detail.name)} close={() => setDetail(null)} />}
+    {detail && <SkillDetail ui={ui} skill={detail} selected={chosen === detail.name} choose={() => setChosen(detail.name)} close={() => setDetail(null)} />}
   </>;
 }
 
@@ -236,7 +239,7 @@ function TemplateOutlineEditor({ ui, value, onChange }: { ui: OfficialAssetContr
   const pendingFocus = useRef<string | null>(null);
   const modules = [value.title, ...value.chapters.flatMap((chapter) => [chapter, ...chapter.children]), value.ending];
   const selectedModule = modules.find((module) => module.id === skillModule);
-  const updateModule = (id: string, patch: Partial<Pick<OutlineModule, "name" | "skills">>) => {
+  const updateModule = (id: string, patch: Partial<Pick<OutlineModule, "name" | "skill">>) => {
     const edit = <T extends OutlineModule>(module: T): T => module.id === id ? { ...module, ...patch } : module;
     onChange({ title: edit(value.title), chapters: value.chapters.map((chapter) => ({ ...edit(chapter), children: chapter.children.map(edit) })), ending: edit(value.ending) });
   };
@@ -296,12 +299,12 @@ function TemplateOutlineEditor({ ui, value, onChange }: { ui: OfficialAssetContr
           {level !== "fixed" && <button type="button" className="icon-btn asset-outline-delete" aria-label="删除章节" title="删除章节" onClick={() => deleteModule(module.id, parent)}><Trash2 size={16} aria-hidden="true" /></button>}
         </div>
         <div className="asset-module-skills">
-          {module.skills.map((skill) => <span className="asset-skill-chip" key={skill}>
-            <span>{skill}</span>
-            <button type="button" aria-label={`移除 ${skill}`} onClick={() => updateModule(module.id, { skills: module.skills.filter((item) => item !== skill) })}><X size={12} aria-hidden="true" /></button>
-          </span>)}
+          {module.skill && <span className="asset-skill-chip">
+            <span>{module.skill}</span>
+            <button type="button" aria-label={`移除 ${module.skill}`} onClick={() => updateModule(module.id, { skill: null })}><X size={12} aria-hidden="true" /></button>
+          </span>}
           <button type="button" className="asset-outline-skill-trigger" onClick={() => setSkillModule(module.id)}>
-            {module.skills.length ? "修改 Skill" : "配置 Skill"}
+            {module.skill ? "修改 Skill" : "配置 Skill"}
           </button>
         </div>
         {children && <div className="asset-outline-subsections">{children}</div>}
@@ -335,7 +338,7 @@ function TemplateOutlineEditor({ ui, value, onChange }: { ui: OfficialAssetContr
           {moduleField(value.ending, "结语", "fixed")}
         </section>
       </div>
-      {selectedModule && <SkillPicker ui={ui} initial={selectedModule.skills} close={() => setSkillModule(null)} save={(skills) => updateModule(selectedModule.id, { skills })} />}
+      {selectedModule && <SkillPicker ui={ui} initial={selectedModule.skill} close={() => setSkillModule(null)} save={(skill) => updateModule(selectedModule.id, { skill })} />}
     </section>
   );
 }
@@ -447,7 +450,7 @@ function TemplatePreview({ template }: { template: OfficialTemplate }) {
   const { title, chapters, ending } = template.outline;
   const module = (item: OutlineModule, level: "h3" | "h4" | "h5") => {
     const Heading = level;
-    return <div key={item.id}><Heading>{item.name}</Heading>{item.skills.length > 0 && <p>Skill：{item.skills.join("、")}</p>}</div>;
+    return <div key={item.id}><Heading>{item.name}</Heading>{item.skill && <p>Skill：{item.skill}</p>}</div>;
   };
   return <div className="asset-preview-text">
     {module(title, "h3")}
