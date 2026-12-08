@@ -296,6 +296,11 @@ body:has(#announcementBar:not([hidden])) .mg-hero {
   background: radial-gradient(circle at 100% 0, transparent 12px, rgba(255, 255, 255, 0.8) 12px);
 }
 
+/* AI 搜索下不展示「写报告」入口，仅保留四个场景标签 */
+.mg-hero .mg-search-card[data-search-mode="ai"] .mg-search-intents > a {
+  display: none;
+}
+
 .mg-hero .mg-hero-query-row {
   position: absolute;
   top: 66px;
