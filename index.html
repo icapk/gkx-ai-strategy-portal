@@ -3702,6 +3702,35 @@
   <script defer src="assets/portal-navigation-scroll.js?v=20261110-2"></script>
   <link rel="stylesheet" href="assets/literature-entry-guide.css?v=20261202">
   <link rel="stylesheet" href="assets/portal-back-to-top.css?v=20261201-legacy-hint">
+<style>
+/* AI 搜索重构 2026-12-07 */
+.portal-qa-progress-details li strong{display:block;color:#4e5264;font-weight:600;font-size:12px;line-height:1.5}
+.portal-qa-progress-details li .qa-step-sub{display:block;margin-top:2px;color:#8a90a0;font-size:11px;line-height:1.5;min-height:16px}
+.portal-qa-progress-details li.is-active strong{color:#3d4cc0}
+.portal-qa-progress-details li.is-active .qa-step-sub{color:#5b64c8}
+.portal-qa-progress-details li.is-complete .qa-step-sub{color:#7d8797}
+.qa-evidence-tabs{display:flex;align-items:center;gap:4px;padding:8px 10px;border-bottom:1px solid #edf0f4;background:#fbfcfe}
+.qa-evidence-tab-scroll{display:flex;gap:6px;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;flex:1;min-width:0}
+.qa-evidence-tab-scroll::-webkit-scrollbar{display:none}
+.qa-evidence-tab{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 9px;border:1px solid #e2e6ef;border-radius:999px;background:#fff;color:#5a6478;font-size:11px;cursor:pointer;white-space:nowrap}
+.qa-evidence-tab em{font-style:normal;color:#98a1b3;font-size:10px}
+.qa-evidence-tab:hover{border-color:#a9b4e0;color:#3d4cc0}
+.qa-evidence-tab.is-active{border-color:#7c8ce0;background:#eef1ff;color:#3d4cc0}
+.qa-evidence-tab.is-active em{color:#5b64c8}
+.qa-evidence-tab-arrow{flex:0 0 22px;width:22px;height:22px;padding:0;border:1px solid #e2e6ef;border-radius:50%;background:#fff;color:#6b7690;font-size:14px;line-height:1;cursor:pointer}
+.qa-evidence-tab-arrow:disabled{opacity:.35;cursor:default}
+.qa-graph{margin:22px 0 4px;border:1px solid #e3e4f8;border-radius:8px;background:#faf9ff;overflow:hidden}
+.qa-graph[hidden]{display:none}
+.qa-graph-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #ececf8}
+.qa-graph-head strong{font-size:13px;color:#2f3a55;font-weight:650}
+.qa-graph-head span{color:#8a90a0;font-size:11px}
+.qa-graph-toggle{margin-left:auto;border:1px solid #dfe4ec;background:#fff;border-radius:6px;color:#59677a;font-size:11px;padding:3px 8px;cursor:pointer}
+.qa-graph-body{padding:6px 8px 10px}
+.qa-graph-body svg{display:block;width:100%;height:auto}
+.qa-legend{display:flex;gap:14px;padding:0 14px 10px;color:#7b8497;font-size:11px}
+.qa-legend i{display:inline-block;width:18px;height:0;border-top:2px solid;margin-right:4px;vertical-align:middle}
+</style>
+<link rel="stylesheet" href="ai-rag-search.css?v=20261207-ai-rag">
 </head>
 <body data-portal-scene="search">
   <header class="site-header" id="siteHeader">
@@ -3855,15 +3884,15 @@
               <p id="mgHeroSubtitle">跨论文、专利、专家与科技报告，快速发现可信科研知识</p>
             </header>
 
-            <form class="mg-search-card" id="mgHeroSearchForm" role="search" data-search-mode="keyword" data-search-experience="classic" data-node-id="1202:329">
+            <form class="mg-search-card" id="mgHeroSearchForm" role="search" data-search-mode="ai" data-search-experience="classic" data-node-id="1202:329">
               <img class="mg-search-surface" src="assets/figma-home-20261029/search-surface.svg" alt="" aria-hidden="true">
               <span class="mg-search-focus-outline" aria-hidden="true"></span>
               <div class="mg-search-mode-row" id="mgClassicSearchModeRow">
                 <div class="mg-search-mode-tabs" id="mgHeroSearchModes" role="tablist" aria-label="搜索方式">
                   <button class="mg-search-mode-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-hero-search-mode="fulltext" hidden>全文搜索</button>
                   <button class="mg-search-mode-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-hero-search-mode="association" hidden>智能关联搜索</button>
-                  <button class="mg-search-mode-tab is-active" type="button" role="tab" aria-selected="true" tabindex="0" data-hero-search-mode="keyword">关键词搜索</button>
-                  <button class="mg-search-mode-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-hero-search-mode="ai">AI搜索</button>
+                  <button class="mg-search-mode-tab is-active" type="button" role="tab" aria-selected="true" tabindex="0" data-hero-search-mode="ai">AI搜索</button>
+                  <button class="mg-search-mode-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-hero-search-mode="keyword">关键词搜索</button>
                 </div>
                 <button class="mg-v2-badge" id="mgV2ExperienceSwitch" type="button" aria-expanded="false" aria-controls="mgV2SearchModeRow" aria-label="体验 V2.0 智能搜索与智能问答" hidden>V2.0</button>
               </div>
@@ -3910,7 +3939,7 @@
               </div>
               <div class="mg-ai-search-guide" id="mgAiSearchGuide" hidden>
                 <span class="mg-ai-search-guide-icon" aria-hidden="true">AI</span>
-                <span>输入关键词或完整研究问题，系统将检索相关论文并生成带引用的AI解析</span>
+                <span>输入研究问题，AI 将按意图调用论文、专利、专家、报告等检索接口，生成带引用的解读</span>
               </div>
               <div class="mg-ai-search-guide" id="mgAssociationSearchGuide" hidden>
                 <span class="mg-ai-search-guide-icon" aria-hidden="true">联</span>
@@ -5110,10 +5139,10 @@
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"></path></svg>
               </button>
               <ol class="portal-qa-progress-details" id="qaProgressDetails">
-                <li class="is-active">理解问题与研究范围</li>
-                <li>检索论文、专利与报告</li>
-                <li>提取支持证据与限制</li>
-                <li>核验引用并形成回答</li>
+                <li class="is-active" data-qa-step="intent"><strong>语义检索</strong><span class="qa-step-sub" data-qa-step-text>识别主题、对象与资源意图</span></li>
+                <li data-qa-step="plan"><strong>深度解析</strong><span class="qa-step-sub" data-qa-step-text>确定调用接口与检索范围</span></li>
+                <li data-qa-step="match"><strong>精准匹配</strong><span class="qa-step-sub" data-qa-step-text>逐接口返回命中结果</span></li>
+                <li data-qa-step="summary"><strong>AI解读</strong><span class="qa-step-sub" data-qa-step-text>分接口总结与整体汇总</span></li>
               </ol>
             </div>
 
@@ -5139,9 +5168,14 @@
 
           <aside class="portal-qa-evidence" aria-labelledby="qaEvidenceTitle">
             <header class="portal-qa-evidence-header">
-              <div><p>引用与核验</p><h2 id="qaEvidenceTitle">证据来源 <span id="qaEvidenceCount">0</span></h2></div>
+              <div><p>按来源查看</p><h2 id="qaEvidenceTitle">引用结果 <span id="qaEvidenceCount">0</span></h2></div>
               <span id="qaEvidenceCoverage">等待检索</span>
             </header>
+            <div class="qa-evidence-tabs" id="qaEvidenceTabs" role="tablist" aria-label="按数据来源筛选" hidden>
+              <button class="qa-evidence-tab-arrow" type="button" data-qa-tab-dir="-1" aria-label="向左查看更多来源">‹</button>
+              <div class="qa-evidence-tab-scroll" id="qaEvidenceTabScroll"></div>
+              <button class="qa-evidence-tab-arrow" type="button" data-qa-tab-dir="1" aria-label="向右查看更多来源">›</button>
+            </div>
             <div class="portal-qa-source-status" id="qaSourceStatus">
               <span><i class="is-loading"></i>正在连接数据源</span>
             </div>
@@ -5555,6 +5589,8 @@
       const qaEvidenceCoverage = document.getElementById("qaEvidenceCoverage");
       const qaSourceStatus = document.getElementById("qaSourceStatus");
       const qaEvidenceList = document.getElementById("qaEvidenceList");
+      const qaEvidenceTabs = document.getElementById("qaEvidenceTabs");
+      const qaEvidenceTabScroll = document.getElementById("qaEvidenceTabScroll");
       const qaFollowups = document.getElementById("qaFollowups");
       const qaFollowupForm = document.getElementById("qaFollowupForm");
       const qaFollowupInput = document.getElementById("qaFollowupInput");
@@ -5804,7 +5840,7 @@
       let activeSearchType = "全部";
       const sidebarFilterStates = new Map();
       let keywordFilterDraft = null;
-      let activeHeroSearchMode = "keyword";
+      let activeHeroSearchMode = "ai";
       let activeHeroExperience = "classic";
       let activeV2HeroMode = "search";
       let lastClassicHeroMode = "keyword";
@@ -7432,9 +7468,7 @@
           tab.setAttribute("aria-selected", String(active));
           tab.tabIndex = active ? 0 : -1;
         });
-        mgFulltextShortcuts.hidden = activeHeroExperience === "classic"
-          ? activeHeroSearchMode === "ai"
-          : activeV2HeroMode !== "search";
+        mgFulltextShortcuts.hidden = activeHeroExperience !== "classic" && activeV2HeroMode !== "search";
         mgSmartRecommendations.hidden = false;
         mgAssociationSearchGuide.hidden = activeHeroSearchMode !== "association";
         mgAiSearchGuide.hidden = true;
@@ -9202,7 +9236,7 @@
           const score = terms.reduce((total, term) => total + (searchable.includes(term) ? 1 : 0), 0);
           return { item, score };
         }).sort((a, b) => b.score - a.score || Number(b.item.accessible) - Number(a.item.accessible));
-        return scored.slice(0, 4).map(({ item }) => item);
+        return scored.slice(0, 12).map(({ item }) => item);
       }
 
       function getQaSourceId(item) {
@@ -9215,14 +9249,89 @@
         return `<button class="portal-qa-citation" type="button" data-qa-citation="${getQaSourceId(item)}" aria-label="查看证据 ${index + 1}">${index + 1}</button>`;
       }
 
-      function renderQaEvidence(sources) {
-        const accessibleCount = sources.filter((item) => item.accessible).length;
-        qaEvidenceCount.textContent = String(sources.length);
-        qaEvidenceCoverage.textContent = `${accessibleCount}/${sources.length}条可访问`;
+      const QA_TAB_ORDER = ["论文", "专利", "人才", "报告", "资讯", "项目", "会议"];
+      const QA_TAB_LABEL = { "论文": "论文", "专利": "专利", "人才": "专家", "报告": "报告", "资讯": "资讯", "项目": "项目", "会议": "会议" };
+      let activeQaScope = "all";
+      let qaStepTimers = [];
+
+      function getQaGroups(sources) {
+        const map = new Map();
+        sources.forEach((item) => {
+          if (!map.has(item.type)) map.set(item.type, []);
+          map.get(item.type).push(item);
+        });
+        return [...map.entries()].sort((a, b) => QA_TAB_ORDER.indexOf(a[0]) - QA_TAB_ORDER.indexOf(b[0]));
+      }
+
+      function getQaScopedSources(sources, scope) {
+        return scope === "all" ? sources : sources.filter((item) => item.type === scope);
+      }
+
+      function updateQaTabArrows() {
+        if (!qaEvidenceTabScroll) return;
+        const max = qaEvidenceTabScroll.scrollWidth - qaEvidenceTabScroll.clientWidth;
+        qaEvidenceTabs.querySelectorAll("[data-qa-tab-dir]").forEach((btn) => {
+          const dir = Number(btn.dataset.qaTabDir);
+          btn.disabled = dir < 0 ? qaEvidenceTabScroll.scrollLeft <= 0 : qaEvidenceTabScroll.scrollLeft >= max - 1;
+        });
+      }
+
+      function renderQaEvidenceTabs(sources, scope) {
+        const groups = getQaGroups(sources);
+        const chips = [`<button class="qa-evidence-tab${scope === "all" ? " is-active" : ""}" type="button" role="tab" aria-selected="${scope === "all"}" data-qa-scope="all">全部</button>`]
+          .concat(groups.map(([type, items]) => `
+            <button class="qa-evidence-tab${scope === type ? " is-active" : ""}" type="button" role="tab" aria-selected="${scope === type}" data-qa-scope="${escapeHtml(type)}" title="${escapeHtml(type)}检索接口">
+              ${escapeHtml(QA_TAB_LABEL[type] || type)}<em>${items.length}</em>
+            </button>`));
+        qaEvidenceTabScroll.innerHTML = chips.join("");
+        qaEvidenceTabs.hidden = groups.length < 2;
+        qaEvidenceTabScroll.scrollLeft = 0;
+        window.setTimeout(updateQaTabArrows, 0);
+      }
+
+      function getQaGraphMarkup() {
+        const nodes = [
+          { name: "张伟", role: "核心作者" }, { name: "李娜", role: "合著者" },
+          { name: "王强", role: "合著者" }, { name: "陈静", role: "共同发明人" },
+          { name: "刘洋", role: "合著者" }, { name: "赵敏", role: "项目成员" },
+          { name: "孙浩", role: "合著者" }, { name: "周琳", role: "共同发明人" }
+        ];
+        const cx = 435, cy = 240, r = 178;
+        const pos = nodes.map((n, i) => (i === 0 ? { x: cx, y: cy } : {
+          x: cx + r * Math.cos((Math.PI * 2 * (i - 1)) / (nodes.length - 1) - Math.PI / 2),
+          y: cy + r * 0.7 * Math.sin((Math.PI * 2 * (i - 1)) / (nodes.length - 1) - Math.PI / 2)
+        }));
+        const edges = [
+          { from: 0, to: 1, kind: "共同论文", color: "#5b74e0" },
+          { from: 0, to: 2, kind: "共同论文", color: "#5b74e0" },
+          { from: 0, to: 3, kind: "共同专利", color: "#d99a4e" },
+          { from: 0, to: 4, kind: "共同论文", color: "#5b74e0" },
+          { from: 0, to: 5, kind: "共同项目", color: "#55a676" },
+          { from: 0, to: 6, kind: "共同论文", color: "#5b74e0" },
+          { from: 0, to: 7, kind: "共同专利", color: "#d99a4e" },
+          { from: 1, to: 2, kind: "共同论文", color: "#5b74e0" }
+        ];
+        const lines = edges.map((e) => `<line x1="${pos[e.from].x}" y1="${pos[e.from].y}" x2="${pos[e.to].x}" y2="${pos[e.to].y}" stroke="${e.color}" stroke-width="1.6" stroke-opacity="0.5"><title>${e.kind}</title></line>`).join("");
+        const circles = nodes.map((n, i) => `
+          <g><circle cx="${pos[i].x}" cy="${pos[i].y}" r="${i === 0 ? 26 : 18}" fill="${i === 0 ? "#5b74e0" : "#ffffff"}" stroke="${i === 0 ? "#5b74e0" : "#a9b4e0"}" stroke-width="1.4"><title>${n.role}</title></circle>
+          <text x="${pos[i].x}" y="${pos[i].y + 4}" text-anchor="middle" font-size="11" fill="${i === 0 ? "#ffffff" : "#3f4858"}">${n.name}</text></g>`).join("");
+        return `
+          <div class="qa-graph" data-qa-graph>
+            <div class="qa-graph-head"><strong>关联发现 · 8 位人员</strong><span>共同论文、专利与项目</span><button class="qa-graph-toggle" type="button" data-qa-graph-toggle>收起</button></div>
+            <div class="qa-graph-body"><svg viewBox="0 0 870 480" role="img" aria-label="人员关联图谱">${lines}${circles}</svg></div>
+            <div class="qa-legend"><span><i style="border-color:#5b74e0"></i>共同论文</span><span><i style="border-color:#d99a4e"></i>共同专利</span><span><i style="border-color:#55a676"></i>共同项目</span></div>
+          </div>`;
+      }
+
+      function renderQaEvidence(sources, scope = "all") {
+        const scoped = getQaScopedSources(sources, scope);
+        const accessibleCount = scoped.filter((item) => item.accessible).length;
+        qaEvidenceCount.textContent = String(scoped.length);
+        qaEvidenceCoverage.textContent = `${accessibleCount}/${scoped.length}条可访问`;
         qaSourceStatus.innerHTML = `
           <span><i class="is-complete"></i>内部知识库与论文数据库已完成</span>
           <span><i class="is-warning"></i>外部接口部分返回或受权限限制</span>`;
-        qaEvidenceList.innerHTML = sources.map((item, index) => {
+        qaEvidenceList.innerHTML = scoped.map((item, index) => {
           const match = item.matches?.[0];
           const position = match ? `第 ${match.page} 页 · 第 ${match.paragraph} 段` : item.accessible ? "依据题录与摘要" : "无全文权限";
           const author = item.author || item.personName || item.institution || item.applicant || item.source;
@@ -9237,38 +9346,44 @@
         }).join("");
       }
 
-      function getQaAnswerMarkup(question, sources) {
+      function getQaAnswerMarkup(question, sources, scope = "all") {
         const safeQuestion = escapeHtml(question);
         const cite = (index) => getQaCitation(sources, index);
-        const isSpecific = /药物|靶点|人工智能|AI|大模型|智能体|具身|工业|质检|电池|材料/i.test(question);
+        if (scope !== "all") {
+          const group = getQaScopedSources(sources, scope);
+          const label = QA_TAB_LABEL[scope] || scope;
+          return `
+            <h2>${escapeHtml(label)}来源总结</h2>
+            <p>本次共命中 ${group.length} 条${escapeHtml(label)}结果，以下归纳只基于该接口返回的数据，不包含其他来源。</p>
+            <h2>要点</h2>
+            <ul>${group.map((item) => `<li>${escapeHtml(item.title)}${cite(sources.indexOf(item))}</li>`).join("")}</ul>
+            <aside class="portal-qa-boundary"><strong>范围说明</strong><p>当前展示的是「${escapeHtml(label)}」接口的单独总结，切换其他 Tab 可查看对应接口的总结内容。</p></aside>`;
+        }
+        const groups = getQaGroups(sources);
+        const groupLine = groups.map(([type, items]) => `${escapeHtml(QA_TAB_LABEL[type] || type)} ${items.length} 条`).join("、");
+        const showGraph = sources.some((item) => item.type === "人才");
         return `
-          <h2>直接回答</h2>
-          <p>围绕“${safeQuestion}”，当前模拟证据显示，研究通常通过语义检索、结构化知识和任务型智能体协作来整合跨来源信息${cite(0)}${cite(1)}。高价值结论需要同时保留原始资源、支持片段和来源位置，并单独说明尚未覆盖或受限的数据${cite(2)}${cite(3)}。</p>
-          <h2>1 主要研究线索</h2>
-          <h3>1.1 证据发现与组织</h3>
-          <p>系统可先从论文、专利、报告和专家信息中定位相关实体与主题，再按来源质量、时间与可访问状态组织证据，减少单一关键词造成的漏检${cite(0)}${cite(2)}。</p>
-          <h3>1.2 分析与验证</h3>
-          <p>${isSpecific ? "对于当前具体问题，应继续比较方法、实验对象、评价指标与复现条件。" : "当前问题范围较宽，建议补充研究对象、时间范围或应用场景。"} 生成的归纳不能替代原文阅读和实验验证${cite(1)}${cite(3)}。</p>
-          <h2>2 反证与信息缺口</h2>
-          <ul>
-            <li>外部系统可能尚未返回，或因权限只能使用题录与摘要。</li>
-            <li>来源对同一结论的支持强度可能不同，不能把相关性当作因果性。</li>
-            <li>正式结论应补充相反证据、失效条件和最新数据核验。</li>
-          </ul>
-          <aside class="portal-qa-boundary"><strong>结论边界</strong><p>以上为原型模拟答案，仅展示“问题—答案—引用—搜索结果定位”的交互闭环，不代表真实检索覆盖、模型能力或引用准确率。</p></aside>`;
+          <h2>结论概览</h2>
+          <p>围绕“${safeQuestion}”，本次共检索 ${sources.length} 条结果（${groupLine}）。相关研究通常通过语义检索、结构化知识与任务型智能体协作来整合跨来源信息${cite(0)}${cite(1)}。高价值结论需要同时保留原始资源、支持片段和来源位置${cite(2)}${cite(3)}。</p>
+          ${showGraph ? getQaGraphMarkup() : ""}
+          <h2>分接口要点</h2>
+          ${groups.map(([type, items]) => `<h3>${escapeHtml(QA_TAB_LABEL[type] || type)}</h3><ul>${items.map((item) => `<li>${escapeHtml(item.title)}${cite(sources.indexOf(item))}</li>`).join("")}</ul>`).join("")}
+          <aside class="portal-qa-boundary"><strong>结论边界</strong><p>以上为原型模拟答案，仅展示“问题—答案—引用—图谱”的交互闭环，不代表真实检索覆盖、模型能力或引用准确率。</p></aside>`;
       }
 
-      function renderQaAnswer(question) {
+      function renderQaAnswer(question, scope = "all") {
         const sources = getQaSources(question);
-        renderQaEvidence(sources);
-        qaAnswerBody.innerHTML = getQaAnswerMarkup(question, sources);
+        activeQaScope = scope;
+        renderQaEvidence(sources, scope);
+        renderQaEvidenceTabs(sources, scope);
+        qaAnswerBody.innerHTML = getQaAnswerMarkup(question, sources, scope);
         qaLoading.hidden = true;
         qaAnswerBody.hidden = false;
         qaAnswerActions.hidden = false;
         qaFollowups.hidden = false;
         qaCoverage.textContent = `${sources.filter((item) => item.accessible).length}/${sources.length}条证据可访问`;
-        qaProgressLabel.textContent = "已完成深度思考";
-        qaProgressTime.textContent = "模拟用时 18.7 秒";
+        qaProgressLabel.textContent = "已完成语义检索与AI解读";
+        qaProgressTime.textContent = "模拟用时 3.2 秒";
         qaProgress.classList.add("is-complete");
         qaProgressDetails.querySelectorAll("li").forEach((item) => {
           item.classList.remove("is-active");
@@ -9284,21 +9399,25 @@
           (qaPage.hidden ? mgHeroSearchInput : qaFollowupInput)?.focus();
           return;
         }
+        qaStepTimers.forEach((timer) => window.clearTimeout(timer));
+        qaStepTimers = [];
         window.clearTimeout(qaAnswerTimer);
         activeQaQuestion = question;
+        activeQaScope = "all";
         mgHeroSearchInput.value = question;
         updateHeroSubmitState();
         qaQuestion.textContent = question;
         qaCoverage.textContent = "正在检索多源数据";
         qaProgress.classList.remove("is-complete");
-        qaProgressLabel.textContent = "正在深度思考";
+        qaProgressLabel.textContent = "正在执行语义检索";
         qaProgressTime.textContent = "预计需要数秒";
         qaProgressDetails.hidden = false;
         qaProgressToggle.setAttribute("aria-expanded", "true");
-        qaProgressDetails.querySelectorAll("li").forEach((item, index) => {
-          item.classList.toggle("is-active", index === 0);
+        qaProgressDetails.querySelectorAll("li").forEach((item) => {
           item.classList.remove("is-complete");
+          item.classList.remove("is-active");
         });
+        qaProgressDetails.querySelector('[data-qa-step="intent"]').classList.add("is-active");
         qaLoading.hidden = false;
         qaAnswerBody.hidden = true;
         qaAnswerActions.hidden = true;
@@ -9306,11 +9425,40 @@
         qaEvidenceCount.textContent = "0";
         qaEvidenceCoverage.textContent = "检索中";
         qaEvidenceList.replaceChildren();
+        qaEvidenceTabs.hidden = true;
         qaSourceStatus.innerHTML = `<span><i class="is-loading"></i>正在连接内部与外部数据源</span>`;
         qaFollowupInput.value = "";
         qaFollowupSubmit.disabled = true;
         showSurface("qa", { focusTarget: qaPageTitle });
-        qaAnswerTimer = window.setTimeout(() => renderQaAnswer(question), 900);
+
+        const steps = [
+          { key: "intent", text: "识别主题、对象与资源意图，带出已选场景范围" },
+          { key: "plan", text: "确定调用接口：中文论文、专利、专家、报告" },
+          { key: "match", text: "逐接口回传：中文论文 8 条、专利 5 条、专家 3 条" },
+          { key: "summary", text: "汇总各接口结果，生成整体总结" }
+        ];
+        let delay = 240;
+        steps.forEach((step, index) => {
+          qaStepTimers.push(window.setTimeout(() => {
+            qaProgressDetails.querySelectorAll("li").forEach((li, i) => {
+              li.classList.toggle("is-active", i === index);
+              li.classList.toggle("is-complete", i < index);
+            });
+            qaProgressLabel.textContent = ["正在执行语义检索", "正在解析检索范围", "正在逐接口检索", "正在生成AI解读"][index];
+            const target = qaProgressDetails.querySelector(`[data-qa-step="${step.key}"] [data-qa-step-text]`);
+            if (!target) return;
+            target.textContent = "";
+            let cursor = 0;
+            const tick = () => {
+              cursor += 2;
+              target.textContent = step.text.slice(0, cursor);
+              if (cursor < step.text.length) qaStepTimers.push(window.setTimeout(tick, 14));
+            };
+            tick();
+          }, delay));
+          delay += 560;
+        });
+        qaAnswerTimer = window.setTimeout(() => renderQaAnswer(question), delay + 180);
       }
 
       function performSearch(rawQuery, options = {}) {
@@ -9653,6 +9801,31 @@
           button.textContent = item?.accessible ? "已显示摘要" : "当前无权限";
           window.setTimeout(() => { button.textContent = "查看摘要"; }, 1600);
         }
+      });
+      qaEvidenceTabs?.addEventListener("click", (event) => {
+        const tab = event.target.closest("[data-qa-scope]");
+        if (tab) {
+          renderQaAnswer(activeQaQuestion, tab.dataset.qaScope);
+          return;
+        }
+        const arrow = event.target.closest("[data-qa-tab-dir]");
+        if (arrow) {
+          qaEvidenceTabScroll.scrollBy({ left: Number(arrow.dataset.qaTabDir) * 200, behavior: "smooth" });
+          window.setTimeout(updateQaTabArrows, 340);
+        }
+      });
+      qaEvidenceTabScroll?.addEventListener("scroll", updateQaTabArrows);
+      qaAnswerBody?.addEventListener("click", (event) => {
+        const toggle = event.target.closest("[data-qa-graph-toggle]");
+        if (!toggle) return;
+        const graph = qaAnswerBody.querySelector("[data-qa-graph]");
+        const body = graph?.querySelector(".qa-graph-body");
+        const legend = graph?.querySelector(".qa-legend");
+        if (!graph || !body) return;
+        const collapsed = body.hidden;
+        body.hidden = !collapsed;
+        if (legend) legend.hidden = !collapsed;
+        toggle.textContent = collapsed ? "收起" : "展开";
       });
       qaBackHome?.addEventListener("click", () => {
         showSurface("home", { focusTarget: mgHeroSearchInput });
@@ -11160,5 +11333,51 @@
   </script>
   <script src="personal-entry.js?v=20261031-entry-fix"></script>
   <script defer src="assets/portal-back-to-top.js?v=20261201-corner-icons"></script>
+<style>
+/* AI 搜索重构 2026-12-07：用 RAG 工作区替换原 AI 内容区，外层布局不变 */
+#portalAiWorkspace { display: none !important; }
+#searchResultsPage.ai-rag-mode > .portal-search-shell { display: none !important; }
+#searchResultsPage.ai-rag-mode { padding: 0 !important; background: #f5f7fa !important; }
+#searchResultsPage.ai-rag-mode > div.rag-mount.rag-mount { display: block !important; width: min(calc(100% - 48px), 1240px) !important; margin: 0 auto !important; padding: 20px 0 40px !important; }
+#searchResultsPage.ai-rag-mode > div.rag-mount.rag-mount .ai-rag-workspace { display: block !important; width: 100% !important; max-width: none !important; min-height: auto !important; padding: 0 !important; }
+</style>
+<script src="keyword-ai-demo-fixtures.js?v=20261207-ai-rag"></script>
+<script src="ai-rag-search.js?v=20261207-ai-rag"></script>
+<script>
+(function () {
+  function boot() {
+    var host = document.getElementById("searchResultsPage");
+    if (!host || !window.PortalAiRagSearch || !window.PortalAiDemoFixtures) return;
+    if (host.dataset.ragMounted) return;
+    host.dataset.ragMounted = "1";
+    host.classList.add("ai-rag-mode");
+    var container = document.createElement("div");
+    container.className = "rag-mount";
+    host.appendChild(container);
+    window.__ragSearch = window.PortalAiRagSearch.create({
+      host: container,
+      records: window.PortalAiDemoFixtures.records,
+      onSubmit: function (value) { window.__ragSearch && window.__ragSearch.submit(value); },
+      onHome: function () { window.location.href = "index.html"; }
+    });
+    var lastQuery = "";
+    function syncFromUrl() {
+      var params = new URLSearchParams(window.location.search);
+      var q = params.get("query") || "";
+      if (!q || q === lastQuery) return;
+      if (!/AI/.test(params.get("mode") || "")) return;
+      lastQuery = q;
+      window.__ragSearch && window.__ragSearch.submit(q);
+    }
+    if (window.MutationObserver) {
+      new MutationObserver(syncFromUrl).observe(host, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    window.setInterval(syncFromUrl, 600);
+    syncFromUrl();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>
