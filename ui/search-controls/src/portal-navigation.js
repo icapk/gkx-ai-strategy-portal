@@ -50,7 +50,7 @@ export default [
             { label: "科技信息展示系统", url: "https://skxrules.unicomcn.tech:30999/", action: "embed", hideEmbeddedHeader: true },
             { label: "AI 分析与智能分发工作台", url: "apps/ai-distribution/index.html", action: "embed", embedTitle: "AI 分析与智能分发工作台" },
             { label: "语音增强与适配工作台", url: "apps/voice-enhancement/index.html", action: "embed", embedTitle: "语音增强与适配工作台" },
-            { label: "管理后台", url: "apps/portal-admin/dist/index.html?v=20261209-message-code&embed=portal", action: "embed", embedTitle: "后台管理一", hideEmbeddedToolbar: true },
+            { label: "管理后台", url: "apps/portal-admin/dist/index.html?v=20261209-message-code-2&embed=portal", action: "embed", embedTitle: "后台管理一", hideEmbeddedToolbar: true },
             { label: "文档中心", url: "document-center.html?v=20260909-doc-cleanup", action: "embed", embedTitle: "文档中心", hideEmbeddedToolbar: true },
             { label: "示例系统" },
             { label: "示例系统" }
