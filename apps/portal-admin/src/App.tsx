@@ -5392,7 +5392,7 @@ function MessageCodeRevealModal({ revealed, close, notify }: { revealed: Reveale
     notify(copied ? `${label} 已复制` : `${label} 复制失败，请重试`, copied ? "success" : "error");
   };
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="modal-backdrop">
       <div className="modal message-code-reveal-modal" role="dialog" aria-modal="true" aria-label={revealed.mode === "create" ? "消息待办码已生成" : "消息待办码已重新生成"}>
         <ModalHeader title={revealed.mode === "create" ? "消息待办码已生成" : "消息待办码已重新生成"} close={close} />
         <div className="modal-form">
