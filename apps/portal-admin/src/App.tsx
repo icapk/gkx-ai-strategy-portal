@@ -52,6 +52,7 @@ type PageKey =
   | "audit-content"
   | "event-info"
   | "event-dashboard"
+  | "message-code-management"
   | "org-management"
   | "user-management"
   | "role-management"
@@ -96,6 +97,7 @@ type NavItem = {
   label: string;
   key?: PageKey;
   children?: NavChild[];
+  adminOnly?: boolean;
 };
 
 type NavSection = {
@@ -143,9 +145,30 @@ const navSections: NavSection[] = [
       { key: "permission-config", label: "权限配置" },
     ],
   },
+  {
+    label: "消息待办",
+    items: [
+      { key: "message-code-management", label: "消息待办码管理", adminOnly: true },
+    ],
+  },
 ];
 
-const allMenuItems = navSections.flatMap((section) =>
+const currentAdminRole = "系统管理员";
+const adminOnlyPages: ReadonlySet<PageKey> = new Set<PageKey>(["message-code-management"]);
+const canAccessPage = (key: PageKey) => !adminOnlyPages.has(key) || currentAdminRole === "系统管理员";
+
+const visibleNavSections = navSections
+  .map((section) => ({
+    ...section,
+    items: section.items
+      .map((item) => item.children
+        ? { ...item, children: item.children.filter((child) => canAccessPage(child.key)) }
+        : item)
+      .filter((item) => item.key ? canAccessPage(item.key) : Boolean(item.children?.length)),
+  }))
+  .filter((section) => section.items.length > 0);
+
+const allMenuItems = visibleNavSections.flatMap((section) =>
   section.items.flatMap((item) => item.key ? [{ key: item.key, label: item.label }] : item.children ?? [])
 );
 
@@ -159,6 +182,7 @@ const pageLabels: Record<PageKey, string> = {
   "audit-content": "评论审核",
   "event-info": "埋点信息管理",
   "event-dashboard": "埋点数据统计",
+  "message-code-management": "消息待办码管理",
   "org-management": "组织管理",
   "user-management": "用户管理",
   "role-management": "角色管理",
@@ -174,9 +198,11 @@ const REPORT_OPERATION_RECORDS_STORAGE_KEY = "gkx-portal-admin:operation-records
 function readStoredActivePage(): PageKey {
   if (typeof window === "undefined") return "report-management";
   try {
-    if (new URLSearchParams(window.location.search).get("page") === "audit-content") return "audit-content";
+    const pageParam = new URLSearchParams(window.location.search).get("page");
+    if (pageParam === "audit-content") return "audit-content";
+    if (pageParam === "message-code-management" && canAccessPage("message-code-management")) return "message-code-management";
     const stored = window.localStorage.getItem(ACTIVE_PAGE_STORAGE_KEY);
-    return stored && Object.prototype.hasOwnProperty.call(pageLabels, stored) ? stored as PageKey : "report-management";
+    return stored && Object.prototype.hasOwnProperty.call(pageLabels, stored) && canAccessPage(stored as PageKey) ? stored as PageKey : "report-management";
   } catch {
     return "report-management";
   }
@@ -216,7 +242,7 @@ const breadcrumbParentTargets: Partial<Record<PageKey, PageKey>> = {
   "event-dashboard": "event-info",
 };
 
-const breadcrumbSections: Record<PageKey, "系统管理" | "权限管理" | "审核管理" | "官方资产"> = {
+const breadcrumbSections: Record<PageKey, "系统管理" | "权限管理" | "审核管理" | "官方资产" | "消息待办"> = {
   "report-management": "系统管理",
   "announcement-management": "系统管理",
   "official-knowledge": "官方资产",
@@ -226,6 +252,7 @@ const breadcrumbSections: Record<PageKey, "系统管理" | "权限管理" | "审
   "audit-content": "审核管理",
   "event-info": "系统管理",
   "event-dashboard": "系统管理",
+  "message-code-management": "消息待办",
   "org-management": "权限管理",
   "user-management": "权限管理",
   "role-management": "权限管理",
@@ -1075,6 +1102,7 @@ const actionPriorities: Record<string, number> = {
 const actionTips: Record<string, string> = {
   置顶: "置顶后，该报告将在列表顶部优先展示",
   取消置顶: "取消置顶后，该报告将恢复默认排序",
+  重新生成: "重新生成后原 Code 和 Secret 立即失效",
 };
 
 type ActionSource = Array<string | false | null | undefined>;
@@ -5217,6 +5245,296 @@ function ApiResources({ openModal, notify }: { openModal: OpenModal; notify: Not
   );
 }
 
+type MessageCodeRecord = {
+  id: string;
+  code: string;
+  secret: string;
+  systemName: string;
+  createdAt: string;
+};
+
+type RevealedMessageCode = {
+  recordId: string;
+  systemName: string;
+  code: string;
+  secret: string;
+  generatedAt: string;
+  mode: "create" | "regenerate";
+};
+
+const MESSAGE_CODE_MASK = "MSG-************";
+const MESSAGE_SECRET_MASK = "****************";
+const MESSAGE_CODE_ALPHABET = "0123456789ABCDEF";
+const MESSAGE_SECRET_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const MESSAGE_CODE_STORAGE_KEY = "gkx-portal-admin:message-codes:v1";
+
+const initialMessageCodeRows: MessageCodeRecord[] = [
+  { id: "message-code-sso", code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK, systemName: "统一身份认证平台", createdAt: "2026-11-18 10:24" },
+  { id: "message-code-research", code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK, systemName: "科研项目管理系统", createdAt: "2026-11-26 15:42" },
+  { id: "message-code-oa", code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK, systemName: "OA 办公系统", createdAt: "2026-12-01 09:16" },
+  { id: "message-code-data", code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK, systemName: "数据中台", createdAt: "2026-12-05 14:08" },
+];
+
+function readStoredMessageCodes(): MessageCodeRecord[] {
+  if (typeof window === "undefined") return initialMessageCodeRows;
+  try {
+    const stored = window.localStorage.getItem(MESSAGE_CODE_STORAGE_KEY);
+    if (!stored) return initialMessageCodeRows;
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return initialMessageCodeRows;
+    return parsed.filter((item): item is MessageCodeRecord => Boolean(item)
+      && typeof item === "object"
+      && typeof item.id === "string"
+      && typeof item.code === "string"
+      && typeof item.secret === "string"
+      && typeof item.systemName === "string"
+      && typeof item.createdAt === "string");
+  } catch {
+    return initialMessageCodeRows;
+  }
+}
+
+function storeMessageCodes(records: MessageCodeRecord[]) {
+  try {
+    window.localStorage.setItem(MESSAGE_CODE_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Keep the page usable when browser storage is unavailable.
+  }
+}
+
+function randomMessageCodePart(length: number, alphabet: string) {
+  const values = new Uint32Array(length);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(values);
+  } else {
+    for (let index = 0; index < length; index += 1) values[index] = Math.floor(Math.random() * alphabet.length);
+  }
+  return Array.from(values, (value) => alphabet[value % alphabet.length]).join("");
+}
+
+function generateMessageCode() {
+  return `MSG-${randomMessageCodePart(4, MESSAGE_CODE_ALPHABET)}-${randomMessageCodePart(4, MESSAGE_CODE_ALPHABET)}-${randomMessageCodePart(4, MESSAGE_CODE_ALPHABET)}`;
+}
+
+function generateMessageSecret() {
+  return randomMessageCodePart(32, MESSAGE_SECRET_ALPHABET);
+}
+
+function formatMessageCodeTime(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+async function copyMessageCodeText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "0";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  }
+}
+
+function MessageCodeEditorModal({ mode, initialSystemName, maskedCode, maskedSecret, close, save }: {
+  mode: "create" | "edit";
+  initialSystemName?: string;
+  maskedCode?: string;
+  maskedSecret?: string;
+  close: () => void;
+  save: (systemName: string) => void;
+}) {
+  const [systemName, setSystemName] = useState(initialSystemName ?? "");
+  const canSubmit = systemName.trim().length > 0;
+  return createPortal(
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+      <div className="modal message-code-editor-modal" role="dialog" aria-modal="true" aria-label={mode === "create" ? "新增消息待办码" : "编辑消息待办码"}>
+        <ModalHeader title={mode === "create" ? "新增消息待办码" : "编辑消息待办码"} close={close} />
+        <form className="modal-form" onSubmit={(event) => { event.preventDefault(); if (canSubmit) save(systemName.trim()); }}>
+          <div className="modal-form-body">
+            <ModalAlert tone={mode === "create" ? "info" : "warning"}>
+              {mode === "create"
+                ? "提交后系统将随机生成 Code 和 Secret，并仅在下一步弹窗中明文展示。"
+                : "Code 和 Secret 由系统生成，修改系统名称不会改变已有凭据；如需更换，请使用“重新生成”。"}
+            </ModalAlert>
+            <FormField label="系统名称" required>
+              <input autoFocus maxLength={50} value={systemName} placeholder="请输入系统名称" onChange={(event) => setSystemName(event.target.value)} />
+            </FormField>
+            {mode === "edit" && (
+              <div className="message-code-readonly-grid">
+                <FormField label="Code"><input value={maskedCode ?? MESSAGE_CODE_MASK} readOnly /></FormField>
+                <FormField label="Secret"><input value={maskedSecret ?? MESSAGE_SECRET_MASK} readOnly /></FormField>
+              </div>
+            )}
+          </div>
+          <div className="modal-footer">
+            <Button onClick={close}>取消</Button>
+            <Button type="submit" variant="primary" disabled={!canSubmit}>{mode === "create" ? "生成" : "保存"}</Button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function MessageCodeRevealModal({ revealed, close, notify }: { revealed: RevealedMessageCode; close: () => void; notify: Notify }) {
+  const copy = async (label: "Code" | "Secret", value: string) => {
+    const copied = await copyMessageCodeText(value);
+    notify(copied ? `${label} 已复制` : `${label} 复制失败，请重试`, copied ? "success" : "error");
+  };
+  return createPortal(
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+      <div className="modal message-code-reveal-modal" role="dialog" aria-modal="true" aria-label={revealed.mode === "create" ? "消息待办码已生成" : "消息待办码已重新生成"}>
+        <ModalHeader title={revealed.mode === "create" ? "消息待办码已生成" : "消息待办码已重新生成"} close={close} />
+        <div className="modal-form">
+          <div className="modal-form-body">
+            <ModalAlert tone="warning" title="请立即复制并妥善保存">
+              Code 和 Secret 仅在本次弹窗中明文展示，关闭后将显示为星号，且无法再次查看或复制。
+            </ModalAlert>
+            <div className="message-code-reveal-meta">
+              <div><span>系统名称</span><b>{revealed.systemName}</b></div>
+              <div><span>{revealed.mode === "create" ? "创建时间" : "本次生成时间"}</span><b>{revealed.generatedAt}</b></div>
+            </div>
+            <div className="message-code-reveal-field">
+              <label>Code</label>
+              <div className="message-code-reveal-control">
+                <code>{revealed.code}</code>
+                <button type="button" onClick={() => copy("Code", revealed.code)}><Copy size={15} />复制</button>
+              </div>
+            </div>
+            <div className="message-code-reveal-field">
+              <label>Secret</label>
+              <div className="message-code-reveal-control">
+                <code>{revealed.secret}</code>
+                <button type="button" onClick={() => copy("Secret", revealed.secret)}><Copy size={15} />复制</button>
+              </div>
+            </div>
+            {revealed.mode === "regenerate" && <p className="modal-helper-text">重新生成后，原 Code 和 Secret 已立即失效。</p>}
+          </div>
+          <div className="modal-footer">
+            <Button variant="primary" onClick={close}>我已保存，关闭</Button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function MessageCodeManagement({ openModal, notify }: { openModal: OpenModal; notify: Notify }) {
+  const [records, setRecords] = useState<MessageCodeRecord[]>(readStoredMessageCodes);
+  const [keyword, setKeyword] = useState("");
+  const [editor, setEditor] = useState<{ mode: "create" | "edit"; recordId?: string } | null>(null);
+  const [revealed, setRevealed] = useState<RevealedMessageCode | null>(null);
+  useEffect(() => {
+    storeMessageCodes(records);
+  }, [records]);
+  const filteredRecords = records.filter((record) => {
+    const query = keyword.trim();
+    return !query || record.systemName.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+  });
+  const editingRecord = editor?.mode === "edit" ? records.find((item) => item.id === editor.recordId) : undefined;
+
+  const createRecord = (systemName: string) => {
+    const code = generateMessageCode();
+    const secret = generateMessageSecret();
+    const createdAt = formatMessageCodeTime(new Date());
+    const id = `message-code-${Date.now()}`;
+    setRecords((list) => [...list, { id, code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK, systemName, createdAt }]);
+    setEditor(null);
+    setRevealed({ recordId: id, systemName, code, secret, generatedAt: createdAt, mode: "create" });
+    notify("消息待办码生成成功");
+  };
+
+  const regenerateRecord = (recordId: string) => {
+    const record = records.find((item) => item.id === recordId);
+    if (!record) return;
+    setRecords((list) => list.map((item) => item.id === recordId ? { ...item, code: MESSAGE_CODE_MASK, secret: MESSAGE_SECRET_MASK } : item));
+    setRevealed({ recordId, systemName: record.systemName, code: generateMessageCode(), secret: generateMessageSecret(), generatedAt: formatMessageCodeTime(new Date()), mode: "regenerate" });
+  };
+
+  return (
+    <section className="card page-card message-code-page">
+      <div className="permission-note message-code-note">
+        <ShieldCheck size={16} />
+        <span>仅系统管理员可访问本页面。Code 和 Secret 仅在生成或重新生成时明文展示，关闭后以星号显示且无法再次查看或复制。</span>
+      </div>
+      <form className="list-toolbar message-code-toolbar" onSubmit={(event) => event.preventDefault()}>
+        <div className="list-toolbar-actions">
+          <Button variant="primary" icon={Plus} onClick={() => setEditor({ mode: "create" })}>新增</Button>
+        </div>
+        <div className="list-toolbar-filters filters message-code-filters">
+          <FilterInput label="" ariaLabel="搜索系统名称" placeholder="搜索系统名称" searchable clearable value={keyword} onChange={setKeyword} />
+        </div>
+      </form>
+      <DataTable
+        columns={["Code", "Secret", "系统名称", "创建时间"]}
+        rows={filteredRecords.map((record) => ({
+          ...record,
+          Code: <span className="message-code-mask" aria-label="Code 已隐藏">{record.code}</span>,
+          Secret: <span className="message-code-mask" aria-label="Secret 已隐藏">{record.secret}</span>,
+          系统名称: record.systemName,
+          创建时间: record.createdAt,
+        }))}
+        rowKey={(row) => String(row.id)}
+        selectable={false}
+        columnWidthOverrides={{ Code: 200, Secret: 220, 系统名称: 240, 创建时间: 180 }}
+        emptyText="未找到匹配的系统"
+        actions={(row) => (
+          <ActionLinks
+            actions={["编辑", "重新生成", "删除"]}
+            onAction={(action) => {
+              const recordId = String(row.id);
+              const record = records.find((item) => item.id === recordId);
+              if (!record) return;
+              if (action === "编辑") setEditor({ mode: "edit", recordId });
+              if (action === "重新生成") regenerateRecord(recordId);
+              if (action === "删除") {
+                openModal("delete", {
+                  payload: {
+                    message: `确认删除“${record.systemName}”的消息待办码？`,
+                    description: "删除后，该系统将无法继续使用原 Code 和 Secret 调用消息与待办接口。",
+                    successMessage: "消息待办码删除成功",
+                  },
+                  onConfirm: () => setRecords((list) => list.filter((item) => item.id !== recordId)),
+                });
+              }
+            }}
+          />
+        )}
+      />
+      {editor && (
+        <MessageCodeEditorModal
+          mode={editor.mode}
+          initialSystemName={editingRecord?.systemName}
+          maskedCode={editingRecord?.code}
+          maskedSecret={editingRecord?.secret}
+          close={() => setEditor(null)}
+          save={(systemName) => {
+            if (editor.mode === "create") {
+              createRecord(systemName);
+              return;
+            }
+            setRecords((list) => list.map((item) => item.id === editor.recordId ? { ...item, systemName } : item));
+            setEditor(null);
+            notify("系统名称修改成功");
+          }}
+        />
+      )}
+      {revealed && <MessageCodeRevealModal revealed={revealed} close={() => setRevealed(null)} notify={notify} />}
+    </section>
+  );
+}
+
 function ApiDocumentViewer({ notify }: { notify: Notify }) {
   const categories = Object.keys(apiDocumentCatalog);
   const [category, setCategory] = useState(categories[0]);
@@ -5580,6 +5898,7 @@ function BusinessResourceWorkspace({ type, openModal, notify }: { type: Business
 const pagePermissionGroups = [
   { label: "系统管理", items: [{ key: "report", label: "报告管理", level: 0 }, { key: "workflow", label: "审核流程管理 / 流程中心", level: 0 }, { key: "form", label: "审核流程管理 / 表单中心", level: 1 }, { key: "audit", label: "审核内容管理 / 评论审核", level: 1 }, { key: "event-info", label: "埋点管理 / 埋点信息管理", level: 0 }, { key: "event-dashboard", label: "埋点管理 / 埋点数据统计", level: 1 }] },
   { label: "权限管理", items: [{ key: "user", label: "用户管理", level: 0 }, { key: "role", label: "角色管理", level: 0 }, { key: "page", label: "页面管理", level: 0 }, { key: "resource", label: "资源管理", level: 0 }, { key: "permission", label: "权限配置", level: 0 }] },
+  { label: "消息待办", items: [{ key: "message-code", label: "消息待办码管理", level: 0 }] },
 ];
 
 const resourcePermissionGroups = [
@@ -6394,7 +6713,7 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }: { active: PageK
         <img src={collapsed ? "./assets/sidebar-collapsed.svg" : "./assets/sidebar-expanded.svg"} alt="" />
       </button>
       <nav aria-label="后台管理导航">
-        {navSections.map((section) => (
+        {visibleNavSections.map((section) => (
           <div className="nav-section-block" key={section.label}>
             {section.items.map((item) => {
               const isLeafActive = item.key === active;
@@ -6606,6 +6925,7 @@ export default function App() {
     if (active === "audit-content") return <AuditContent historyOpen={auditReportHistoryOpen} onOpenHistory={() => setAuditReportHistoryOpen(true)} notify={notify} />;
     if (active === "event-info") return <EventTracking key="event-info" initialTab="info" openModal={openModal} />;
     if (active === "event-dashboard") return <EventTracking key="event-dashboard" initialTab="stats" openModal={openModal} />;
+    if (active === "message-code-management") return <MessageCodeManagement openModal={openModal} notify={notify} />;
     if (active === "org-management" || active === "user-management") return <UserManagement openModal={openModal} notify={notify} />;
     if (active === "role-management") return <RoleManagement openModal={openModal} onPermissionConfig={() => go("permission-config")} />;
     if (active === "page-management") return <PageManagement openModal={openModal} notify={notify} />;
