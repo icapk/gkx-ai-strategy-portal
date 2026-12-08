@@ -58,7 +58,7 @@
       <details class="rag-status" id="ragStatus" hidden><summary id="ragStatusSummary" role="status" aria-live="polite">正在查找相关资料</summary><ol class="rag-process-tree" id="ragStatusSteps" aria-label="检索与解读过程">${processMarkup()}</ol></details>
       <div class="rag-answer-content" id="ragAnswerContent" aria-live="polite"></div><div class="rag-answer-actions" id="ragAnswerActions" hidden><button type="button" data-rag-copy>复制回答</button><span id="ragCopyStatus" role="status" aria-live="polite"></span></div>
       <div class="rag-composer-area"><form class="rag-composer" id="ragComposer"><label class="sr-only" for="ragQueryInput">输入研究问题</label><textarea id="ragQueryInput" rows="2" placeholder="请输入想要检索的问题…" aria-describedby="ragComposerError"></textarea><p class="rag-error" id="ragComposerError" role="alert" hidden></p><div class="rag-composer-bottom"><span>Enter 发送 · Shift+Enter 换行</span><button class="rag-send" id="ragSend" type="submit" aria-label="发送研究问题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg></button></div></form><p class="rag-ai-disclaimer">本内容由AI生成，请仔细甄别。</p></div></section>
-      </div><aside class="rag-sources" aria-label="引用结果"><header class="rag-source-header"><h2>引用结果</h2><span id="ragSourceCount">0 条</span></header><div class="rag-source-tabs-wrap"><button class="rag-tab-arrow" type="button" data-rag-tab-dir="-1" aria-label="向左查看更多来源">‹</button><div class="rag-source-tabs" id="ragSourceTabs" role="group" aria-label="引用类型"></div><button class="rag-tab-arrow" type="button" data-rag-tab-dir="1" aria-label="向右查看更多来源">›</button></div><div class="rag-source-list" id="ragSourceList"></div></aside></div>
+      </div><aside class="rag-sources" aria-label="引用结果"><header class="rag-source-header"><h2>引用结果</h2></header><div class="rag-source-tabs-wrap"><button class="rag-tab-arrow" type="button" data-rag-tab-dir="-1" aria-label="向左查看更多来源">‹</button><div class="rag-source-tabs" id="ragSourceTabs" role="group" aria-label="引用类型"></div><button class="rag-tab-arrow" type="button" data-rag-tab-dir="1" aria-label="向右查看更多来源">›</button></div><div class="rag-source-list" id="ragSourceList"></div></aside></div>
       `;
     bridge.host.append(panel);
     const get = id => panel.querySelector("#" + id);
@@ -168,7 +168,6 @@
       get("ragSourceTabs").innerHTML = sources.length ? [`<button type="button" data-rag-type="全部" aria-pressed="${sourceType === "全部"}">全部 <span>${sources.length}</span></button>`]
         .concat(present.map(type => `<button type="button" data-rag-type="${esc(type)}" title="${esc(type)}检索接口" aria-pressed="${sourceType === type}">${esc(TAB_LABEL[type] || type)} <span>${counts[type]}</span></button>`))
         .join("") : "";
-      get("ragSourceCount").textContent = `${sourceType === "全部" ? sources.length : counts[sourceType] || 0} 条`;
       updateTabArrows();
       const visible = sources.filter(source => sourceType === "全部" || source.type === sourceType).slice(0, 10);
       get("ragSourceList").innerHTML = visible.length ? visible.map(source => {
