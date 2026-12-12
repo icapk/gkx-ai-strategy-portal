@@ -318,7 +318,7 @@
   let composer = null, input = null, chips = null, bar = null, panel = null, filterInput = null, turnTag = null;
   let installed = loadInstalled();
   let selectedCodes = [];
-  let panelOpen = false, slashMode = false, filter = "", items = [], activeIndex = -1;
+  let panelOpen = false, slash = null, composing = false, filter = "", items = [], activeIndex = -1;
   let runToken = 0;        // 每次执行加一，用来丢弃过期的定时器
   let timers = new Set();
   let toastNode = null, toastTimer = 0;
@@ -425,9 +425,9 @@
     workspace.append(dialog);
     dialog.addEventListener("close",async()=>{
       dialog.remove();
-      if(dialog.returnValue!=="login") {if(slashMode)leaveSlash();updateAction();return;}
+      if(dialog.returnValue!=="login") {if(slash)leaveSlash();updateAction();return;}
       try {await identity.setDemoIdentity({userId:"demo-user",audience:"research"});renderEntry();openPanel();}
-      catch {toast("演示账号登录失败，请重试");}
+      catch {if(slash)leaveSlash();updateAction();toast("演示账号登录失败，请重试");}
     });
     dialog.showModal();
   }
@@ -454,7 +454,7 @@
     const snap=rag.snapshot();
     const ready=snap.status==="ready" && !!snap.sources.length;
     const value=input.value.trim();
-    const fresh=!!value && !slashMode;
+    const fresh=!!value && !slash;
     const submit=doc.getElementById("ragSend");
     const skills=selectedSkills();
     const selected=skills.length>0;
@@ -462,13 +462,13 @@
     const target=skills.length>1?`${skills.length} 份内容`:skills[0]?.name;
     const label=running?"生成中":waiting?"检索中":selected?(fresh?"搜索并生成":"生成")+target:"发送问题";
     const scope=`本轮 ${snap.sources.length} 条资料和 AI 总结`;
-    input.placeholder=!ready?"输入想要检索的问题":
+    input.placeholder=!ready?(offline?"输入想要检索的问题":"输入想要检索的问题，或输入 / 选择技能"):
       skills.length>1?`使用${scope}，分别生成 ${skills.length} 份成果`:
       selected?`直接使用${scope}，或输入新问题重新搜索`:
       offline?"继续提问":"继续提问，或输入 / 选择技能";
     submit.setAttribute("aria-label",label);
     submit.title=label;
-    submit.disabled=Boolean(running||waiting||slashMode||(!fresh&&!(selected&&ready)));
+    submit.disabled=Boolean(running||waiting||slash||(!fresh&&!(selected&&ready)));
     const trigger=bar.querySelector(".sk-trigger");
     trigger.title=offline?"技能服务暂不可用":"选择技能";
     trigger.disabled=offline||running||waiting;
@@ -503,6 +503,7 @@
     panel.setAttribute("role","dialog");
     panel.setAttribute("aria-label","选择技能");
     panel.innerHTML=`<div class="sk-panel-search"><input type="search" placeholder="搜索技能" aria-label="搜索已安装的技能" autocomplete="off" aria-controls="skList"></div>
+      <div class="sk-slash-head">选择技能<span>↑↓ 切换　↵ 确认　Esc 退出</span></div>
       <div id="skList" class="sk-panel-body" role="listbox" aria-label="已安装的技能" aria-multiselectable="true"></div>
       <div class="sk-tip" role="status"></div>
       <div class="sk-panel-foot"><button class="sk-hub-link" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>去技能广场添加${icon("external",14)}</button></div>`;
@@ -510,10 +511,13 @@
     filterInput=panel.querySelector("input");
     filterInput.addEventListener("input",()=>{filter=filterInput.value;renderPanel(true);});
   }
+  function matchingSkills(term){
+    const text=term.toLowerCase().replace(/\s/g,"");
+    return Array.from(installed,getSkill).filter(skill=>skill&&
+      [skill.name,...skill.tags].some(v=>v.toLowerCase().replace(/\s/g,"").includes(text)));
+  }
   function renderPanel(reset=false){
-    const text=filter.toLowerCase().replace(/\s/g,"");
-    const match=s=>[s.name,...s.tags].some(v=>v.toLowerCase().replace(/\s/g,"").includes(text));
-    const available=Array.from(installed,getSkill).filter(skill=>skill&&match(skill));
+    const available=matchingSkills(filter);
     const list=panel.querySelector("#skList");
     const before=reset?0:list.scrollTop;
     panel.classList.toggle("is-empty",installed.size===0);
@@ -528,7 +532,7 @@
     }).join("")||`<div class="sk-empty" role="status">${installed.size?"未找到匹配的已安装技能":"暂未安装技能"}</div>`;
     items=[...list.querySelectorAll('[data-sk-item]:not([aria-disabled="true"])')];
     list.scrollTop=before;
-    if(reset||activeIndex>=items.length)activeIndex=slashMode&&items.length?0:-1;
+    if(reset||activeIndex>=items.length)activeIndex=slash&&items.length?0:-1;
     setActive(false);
     fitPanel();
   }
@@ -552,26 +556,68 @@
     refreshInstalled();
     hideToast();
     panelOpen=true;panel.hidden=false;
-    panel.classList.toggle("is-slash",slashMode);
+    panel.classList.toggle("is-slash",!!slash);
+    if(slash){
+      input.setAttribute("aria-controls","skList");
+      input.setAttribute("aria-autocomplete","list");
+    }
     filterInput.value=filter;
     renderPanel(true);
     bar.querySelector(".sk-trigger").setAttribute("aria-expanded","true");
-    (slashMode?input:installed.size?filterInput:panel.querySelector(".sk-hub-link")).focus({preventScroll:true});
+    (slash?input:installed.size?filterInput:panel.querySelector(".sk-hub-link")).focus({preventScroll:true});
   }
   function closePanel(restore=false){
     if(!panelOpen)return;
-    if(slashMode)leaveSlash();
+    if(slash)leaveSlash();
     panelOpen=false;filter="";panel.hidden=true;
+    input.removeAttribute("aria-controls");
+    input.removeAttribute("aria-autocomplete");
     input.removeAttribute("aria-activedescendant");
+    filterInput.removeAttribute("aria-activedescendant");
     bar.querySelector(".sk-trigger").setAttribute("aria-expanded","false");
     updateAction();
     if(restore) input.focus({preventScroll:true});
   }
-  function leaveSlash(){input.value=input.value.replace(/^\/[^\n]*/u,"");slashMode=false;filter="";}
+  // 只替换光标处的指令，保留它前后的问题、换行和已选技能。
+  function leaveSlash(){
+    input.setRangeText("",slash.start,slash.end,"preserve");
+    slash=null;
+    filter="";
+  }
+  function slashAtCaret(){
+    const caret=input.selectionStart;
+    if(caret!==input.selectionEnd)return null;
+    const before=input.value.slice(0,caret);
+    const match=/[/／]([^/／\n]*)$/u.exec(before);
+    if(!match)return null;
+    const start=match.index;
+    const prefix=before.slice(0,start);
+    // 保留网址、日期、DOI 以及「论文/专利」等检索词中的分隔符。
+    if(/[:/／\\]$|(?:https?:\/\/|www\.)\S*$|\b10\.\d{4,9}$/iu.test(prefix))return null;
+    if(/\d$/u.test(prefix)&&(!match[1]||/^\d/u.test(match[1])))return null;
+    if(/[\p{L}\p{N}]$/u.test(prefix)&&match[1]&&!matchingSkills(match[1]).length)return null;
+    const end=slash?.start===start&&input.value.endsWith(slash.tail)
+      ?Math.max(caret,input.value.length-slash.tail.length):caret;
+    return {start,end,tail:input.value.slice(end)};
+  }
+  function updateInput(){
+    doc.getElementById("ragComposerError").hidden=true;
+    const next=!offline&&!running&&!pendingRun?slashAtCaret():null;
+    if(next){
+      slash=next;
+      filter=input.value.slice(slash.start+1,slash.end);
+      if(panelOpen&&panel.classList.contains("is-slash"))renderPanel(true);
+      else openPanel();
+    }else if(slash){
+      slash=null;
+      closePanel();
+    }
+    updateAction();
+  }
   function setActive(scroll){
     items.forEach((item,i)=>item.classList.toggle("is-active",i===activeIndex));
     const item=items[activeIndex];
-    const field=slashMode?input:filterInput;
+    const field=slash?input:filterInput;
     if(item)field.setAttribute("aria-activedescendant",item.id);
     else field.removeAttribute("aria-activedescendant");
     if(scroll)item?.scrollIntoView({block:"nearest"});
@@ -580,7 +626,7 @@
     if(!installed.has(code))return;
     if(canUse(code)) return;
     if(!changeSelection(code))return;
-    if(slashMode)closePanel(true);
+    if(slash)closePanel(true);
     else filterInput.focus({preventScroll:true});
   }
 
@@ -1153,7 +1199,7 @@
       if(find(".sk-trigger"))return panelOpen?closePanel(true):openPanel();
       if(find(".sk-hub-link"))return goToSkillHub();
       if(find(".sk-demo-note button"))return resetDemo();
-      if(panelOpen&&!panel.contains(e.target)&&!(slashMode && e.target===input))closePanel();
+      if(panelOpen&&!panel.contains(e.target)&&!(slash && e.target===input))closePanel();
       const opener=find("[data-sk-deck-open]");
       if(opener)return openDeck(find(".sk-output"),Number(opener.dataset.skDeckOpen));
       if(viewer){
@@ -1198,8 +1244,12 @@
       }
     });
     doc.addEventListener("keydown",e=>{
-      if(e.isComposing)return;
+      if(e.isComposing||e.keyCode===229||(composing&&e.target===input)){
+        if(e.target===input&&e.key==="Enter")e.stopPropagation();
+        return;
+      }
       const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
+      if(e.target===input&&e.key==="Enter"&&e.repeat)return stop();
       if(viewer){
         if(["Escape","ArrowLeft","ArrowRight"].includes(e.key)){
           stop();
@@ -1208,7 +1258,7 @@
         return;
       }
       if(e.key==="Escape" && panelOpen){stop();return closePanel(true);}
-      if(panelOpen&&(e.target===filterInput||slashMode&&e.target===input)){
+      if(panelOpen&&(e.target===filterInput||slash&&e.target===input)){
         if(["ArrowDown","ArrowUp"].includes(e.key)){
           stop();
           if(!items.length)return;
@@ -1216,6 +1266,7 @@
           return setActive(true);
         }
         if(e.key==="Enter"){
+          if(slash&&e.shiftKey)return closePanel(true);
           stop();
           const item=items[Math.max(0,activeIndex)];
           if(item)return pick(item.dataset.skItem);
@@ -1232,18 +1283,17 @@
     },true);
     doc.addEventListener("submit",e=>{
       if(e.target!==composer)return;
-      if(!running&&!slashMode&&rag.snapshot().status!=="loading"&&(!selectedCodes.length||input.value.trim()))return;
+      if(!running&&!slash&&rag.snapshot().status!=="loading"&&(!selectedCodes.length||input.value.trim()))return;
       e.preventDefault();e.stopImmediatePropagation();
       if(!doc.getElementById("ragSend").disabled)runSkills(selectedSkills());
     },true);
-    input.addEventListener("input",()=>{
-      doc.getElementById("ragComposerError").hidden=true;
-      if(input.value.startsWith("/")&&!offline&&!running&&!pendingRun){
-        slashMode=true;
-        filter=input.value.slice(1);
-        if(panelOpen){panel.classList.add("is-slash");renderPanel(true);}else openPanel();
-      }else if(slashMode){slashMode=false;closePanel();}
-      updateAction();
+    // 中文候选词上屏前，保留原指令范围，避免选字时误关列表。
+    input.addEventListener("compositionstart",()=>{composing=true;});
+    input.addEventListener("compositionend",()=>{composing=false;updateInput();});
+    input.addEventListener("input",event=>{if(!composing&&!event.isComposing)updateInput();});
+    input.addEventListener("selectionchange",()=>{
+      if(!composing&&panelOpen&&slash&&doc.activeElement===input&&
+         (input.selectionStart<=slash.start||input.selectionEnd>slash.end))closePanel();
     });
     readingPane().addEventListener("scroll",updateActiveResult,{passive:true});
   }

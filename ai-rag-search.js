@@ -356,7 +356,8 @@
         return;
       }
       if (!sources.length) {
-        answer.innerHTML = `<div class="rag-empty"><h2>暂未找到可用于解读的相关资料</h2><p>本次精选资料中没有与“${esc(query)}”匹配的内容，暂不生成结论。可以调整研究问题后重新检索。</p><div class="rag-followups"><button type="button" data-rag-question="人工智能在科研中的应用有哪些？">看看人工智能科研应用</button><button type="button" data-rag-question="AI在多模态材料分析中有哪些应用？">看看多模态材料分析</button></div></div>`;
+        answer.innerHTML = `<div class="rag-empty"><h2>暂未找到可用于解读的相关资料</h2><p>本次精选资料中没有与“${esc(query)}”匹配的内容，暂不生成结论。可以调整研究问题后重新检索。</p></div>`;
+        get("ragAnswerFollowups").replaceChildren();
         get("ragAnswerActions").hidden = true; copyText = ""; return;
       }
       const presentIds = new Set(sources.map(source => source.id));
