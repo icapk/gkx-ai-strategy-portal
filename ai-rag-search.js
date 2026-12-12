@@ -8,15 +8,15 @@
     {
       id: "evidence", pattern: /智能体|智能代理|agent|证据|检索|核对|文献/iu,
       title: "科研证据检索与核对", paper: "ai-demo-paper-1", patent: "ai-demo-patent-1",
-      conclusion: "将检索、来源记录和结论核对串成可追溯流程，是这组资料共同关注的方向。",
+      conclusion: "AI 可记录检索词和原文片段，让研究者逐条核对结论的出处。",
       paperPoint: "论文侧重文献检索、来源记录与结论核对的工作流程。",
       patentPoint: "专利方案侧重把检索词、来源片段与核对记录关联为证据链。",
-      relation: "二者可对照阅读：前者说明研究流程，后者展示资料关联的技术方案。"
+      relation: "核对一条结论时，可以从原文片段追溯到检索词，再查看核对记录。"
     },
     {
       id: "material", pattern: /多模态|材料|图像|material|multimodal/iu,
       title: "多模态材料分析", paper: "ai-demo-paper-2", patent: "ai-demo-patent-2",
-      conclusion: "材料分析中的共同线索，是联合组织图像、文本和结构化实验资料。",
+      conclusion: "把材料图像与文字说明、实验记录关联起来，便于交叉核对。",
       paperPoint: "论文比较图像、文本和结构化资料的组织与核对方式。",
       patentPoint: "专利方案展示材料图像特征、文本说明和实验记录的关联处理。",
       relation: "两类资料都涉及多模态信息组织，可进一步核对其数据条件与处理流程。"
@@ -24,10 +24,10 @@
     {
       id: "drug", pattern: /药物|靶点|生物医学|生物医药|drug|target|biomedical/iu,
       title: "药物发现与候选排序", paper: "ai-demo-paper-3", patent: "ai-demo-patent-3",
-      conclusion: "药物发现资料主要围绕知识整合、候选排序和后续核对展开。",
+      conclusion: "AI 可整合多来源研究资料，辅助候选排序，再交由研究人员复核。",
       paperPoint: "论文介绍知识图谱、证据检索和人工复核的衔接。",
       patentPoint: "专利方案展示多来源生物医学资料的召回、解释及核对流程。",
-      relation: "论文和专利分别提供研究方法与方案线索；摘要没有提供真实候选的验证结果。"
+      relation: "这两份摘要介绍了研究方法，尚未给出候选对象的验证结果。"
     }
   ];
   const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -109,7 +109,7 @@
               <button class="rag-send" id="ragSend" type="submit" aria-label="发送研究问题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg></button>
               <p class="rag-error" id="ragComposerError" role="alert" hidden></p>
             </form>
-            <p class="rag-ai-disclaimer">本内容由AI生成，请仔细甄别。</p>
+            <p class="rag-ai-disclaimer">AI 生成的内容仅供参考，请核对引用来源。</p>
           </div>
         </div>
         <aside class="rag-sources" aria-labelledby="ragSourceTitle">
@@ -132,6 +132,7 @@
     let query = "", status = "idle", revision = 0, sourceType = "全部", sources = [], groups = [], lastQuery = "", lastSources = [];
     const sourcePages = new Map();
     const citationNumbers = new Map();
+    let followupView = false;
     let highlighted = "", expandedSources = new Set(), copyText = "";
     const timers = new Set();
 
@@ -166,7 +167,7 @@
         group.hidden = state === "waiting";
         group.querySelector("[data-group-state]").textContent = state === "skipped" ? "未执行 · 暂无可解读资料" : labels[state];
       });
-      get("ragStatusSummary").textContent = mode === "empty" ? "已完成检索，暂无相关资料" : mode === "complete" ? "已完成语义检索与AI解读" : PROCESS_STEPS[currentIndex].progress;
+      get("ragStatusSummary").textContent = mode === "empty" ? "已完成检索，暂无相关资料" : mode === "complete" ? "已完成语义检索与 AI 解读" : PROCESS_STEPS[currentIndex].progress;
       if (mode === "complete" || mode === "empty") get("ragStatus").open = false;
     }
     function interfaceProgress() {
@@ -292,11 +293,12 @@
       const focusedType = tabs.contains(doc.activeElement) ? doc.activeElement.dataset.ragType : null;
       const scrollLeft = tabs.scrollLeft;
       get("ragSourceTabsRow").hidden = !sources.length;
+      get("ragSourceTitle").innerHTML = '引用结果' + (sources.length ? '<span>' + sources.length + ' 条</span>' : '');
       tabs.innerHTML = sources.length ? ["全部", ...batches.keys()].map(type => {
-        const active = type !== "全部" && sourceType === type;
-        const count = sourcePage(type, batches).visible.length;
-        const pressed = type === "全部" ? "" : ` aria-pressed="${active}"`;
-        return `<button class="portal-search-type-tab${active ? " is-active" : ""}" type="button" data-rag-type="${esc(type)}"${pressed}>${esc(TAB_LABEL[type] || type)} <span>${count}</span></button>`;
+        const active = sourceType === type;
+        const count = orderedSources(type, batches).length;
+        const pressed = ` aria-pressed="${active}"`;
+        return `<button class="portal-search-type-tab${active ? " is-active" : ""}" type="button" data-rag-type="${esc(type)}"${pressed}>${esc(/^[中外]文论文$/.test(type)?type:TAB_LABEL[type] || type)} <span>${count}</span></button>`;
       }).join("") : "";
       tabs.scrollLeft = sources.length ? scrollLeft : 0;
       updateSourceArrows();
@@ -312,7 +314,19 @@
         const number = citationNumbers.get(source.id);
         const author = PAPER_INTERFACES.has(sourceInterface(source)) ? names(source.authors) : names(source.applicant);
         const open = expandedSources.has(source.id);
-        return `<article class="rag-source-card${highlighted === source.id ? " is-highlighted" : ""}" id="rag-source-${esc(source.id)}" tabindex="-1"><div class="rag-source-kicker"><span>${number}</span><span>${esc(TAB_LABEL[sourceInterface(source)])}</span><time>${esc(sourceDate(source).slice(0, 4))}</time></div><button class="rag-source-title" type="button" data-rag-source="${esc(source.id)}" aria-expanded="${open}" aria-controls="rag-source-detail-${esc(source.id)}">${esc(source.title)}</button><p class="rag-source-meta">${esc(author)}${author ? " · " : ""}${esc(source.source || "")}</p><p class="rag-source-summary">${esc(sourceText(source))}</p><div class="rag-source-detail" id="rag-source-detail-${esc(source.id)}" ${open ? "" : "hidden"}><strong>摘要依据</strong><p>${esc(sourceText(source))}</p><span>${source.type === "专利" ? "公布日期" : "发表日期"}：${esc(sourceDate(source))}</span></div></article>`;
+
+        const abstract = sourceText(source);
+        const date = sourceDate(source);
+        const label = sourceInterface(source);
+        const type = label==="中文论文" || label==="外文论文" ? label : TAB_LABEL[label];
+        return `<article class="rag-source-card${highlighted === source.id ? " is-highlighted" : ""}" id="rag-source-${esc(source.id)}" tabindex="-1">
+          <div class="rag-source-kicker"><span>${number}</span><span>${esc(type)}</span><time>${esc(date.slice(0,4))}</time></div>
+          <button class="rag-source-title" type="button" data-rag-source="${esc(source.id)}" aria-expanded="${open}" aria-controls="rag-source-detail-${esc(source.id)}">${esc(source.title.replace(/（示例）$/u,""))}</button>
+          <p class="rag-source-meta">${esc([author,source.source].filter(Boolean).join(" · "))}</p>
+          <p class="rag-source-summary">${esc(abstract)}</p>
+          <div class="rag-source-detail" id="rag-source-detail-${esc(source.id)}" ${open ? "" : "hidden"}><strong>摘要依据</strong><p>${esc(abstract)}</p><span>${source.type === "专利" ? "公布日期" : "发表日期"}　${esc(date)}</span></div>
+        </article>`;
+
       }).join("") : `<div class="rag-empty"><p>${status === "loading" ? "检索完成后显示引用来源" : sources.length ? "暂无该类型的引用" : "暂无引用资料"}</p></div>`;
     }
     function renderIdle() {
@@ -335,10 +349,10 @@
     function renderAnswer() {
       const answer = get("ragAnswerContent");
       if (status === "ready" && sourceType !== "全部") {
-        const scoped = sourcePage(sourceType).visible;
+        const scoped = orderedSources(sourceType);
         const label = TAB_LABEL[sourceType] || sourceType;
-        answer.innerHTML = `<p class="rag-intro">当前展示「${esc(label)}」接口的总结，本页展示 ${scoped.length} 条结果。</p><h2>一、${esc(label)}要点</h2><ol class="rag-conclusions">${scoped.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source))}${citations([source.id])}</li>`).join("")}</ol>`;
-        showAnswerActions("切换其他 Tab 可查看对应接口的总结；选择“全部”查看整体汇总。", RESEARCH_FOLLOWUPS.slice(0, 2));
+        answer.innerHTML = `<p class="rag-intro">以下是 ${scoped.length} 条${esc(label)}资料的摘要。</p><h2>一、${esc(label)}要点</h2><ol class="rag-conclusions">${scoped.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source))}${citations([source.id])}</li>`).join("")}</ol>`;
+        showAnswerActions("选择「全部」可返回综合结论。", RESEARCH_FOLLOWUPS.slice(0, 2));
         return;
       }
       if (!sources.length) {
@@ -358,9 +372,7 @@
       const paperCount = sources.filter(source => PAPER_INTERFACES.has(sourceInterface(source))).length;
       const patentCount = sources.filter(source => source.type === "专利").length;
       const hasPatent = patentCount > 0;
-      const overview = matchedGroups.length > 1
-        ? `围绕你的问题，当前资料可归纳为${matchedGroups.map(topic => "“" + topic.title + "”").join("、")}等线索。下面结合${hasPatent ? "论文研究与专利方案" : "论文研究"}，整理它们关注的问题和相互关系。`
-        : `围绕你的问题，当前资料主要聚焦“${matchedGroups[0].title}”。下面综合已检索资料，整理可供进一步阅读的结论与线索。`;
+
       const overviewItems = matchedGroups.map(topic => {
         const hasBoth = [topic.paper, topic.patent].every(id => sources.some(source => source.id === id));
         const single = sources.find(source => [topic.paper, topic.patent].includes(source.id));
@@ -380,8 +392,15 @@
       const covered = new Set(matchedGroups.flatMap(topic => [topic.paper, topic.patent]));
       const additional = orderedSources("全部").filter(source => !covered.has(source.id));
       const otherResources = additional.length ? `<h2>其他资源线索</h2><ul>${additional.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source) || TAB_LABEL[sourceInterface(source)])}${citations([source.id])}</li>`).join("")}</ul>` : "";
-      answer.innerHTML = `<p class="rag-intro">${esc(overview)}</p><h2>一、结论概览</h2><ol class="rag-conclusions">${overviewItems}</ol>${graphBlock}<h2>二、${hasPatent ? "论文与专利" : "论文"}的主要线索</h2><table class="rag-comparison"><thead><tr><th>研究方向</th><th>论文研究</th>${hasPatent ? "<th>专利方案</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>${relations ? `<h2>三、如何结合这些资料继续研究</h2>${relations}` : ""}${otherResources}`;
-      const note = `本次引用 ${paperCount} 篇论文${hasPatent ? `、${patentCount} 项专利` : ""}，解读依据为摘要。${hasPatent ? "专利方案用于了解技术思路，不能据此认定方案效果已经验证。" : ""}`;
+
+      const evidence = [paperCount && `${paperCount} 篇论文`,patentCount && `${patentCount} 项专利`,additional.length && `${additional.length} 条其他资料`].filter(Boolean).join("、");
+      const heading = hasPatent && paperCount ? "论文与专利对照" : hasPatent ? "专利方案" : "论文要点";
+      const table = `<table class="rag-comparison"><thead><tr><th>研究方向</th>${paperCount ? "<th>论文研究</th>" : ""}${hasPatent ? "<th>专利方案</th>" : ""}</tr></thead><tbody>${paperCount ? rows : rows.replace(/<td>本次未检索到相关论文资料<\/td>/gu,"")}</tbody></table>`;
+      answer.innerHTML = `<h2 class="sk-overview"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M10 2Q11 10 19 11Q11 12 10 21Q9 12 1 11Q9 10 10 2M19 0Q19.5 4 23 5Q19.5 6 19 10Q18 6 14 5Q18 4 19 0M19 15Q19.5 18 23 19Q19.5 19.5 19 23Q18 19.5 15 19Q18 18 19 15"/></svg>AI 总结<span>基于 ${esc(evidence)}</span></h2>
+        <ol class="rag-conclusions">${overviewItems}</ol>${graphBlock}
+        <h2>${heading}</h2>${table}${relations ? `<h2>进一步分析</h2>${relations}` : ""}${otherResources}`;
+      const note = answerLimit(hasPatent);
+
       showAnswerActions(note, RESEARCH_FOLLOWUPS);
     }
     function classifyFollowup(value) {
@@ -409,6 +428,7 @@
         index = /^\d+$/u.test(token) ? Number(token) : "一二三四五六七八九十".split("").indexOf(token) + 1;
       }
       const item = lastSources.find(source => citationNumbers.get(source.id) === index);
+      sources=item ? [item] : []; sourcePages.clear(); sourceType="全部"; renderSources();
       get("ragQuestionTitle").textContent = value;
       get("ragUserMessage").hidden = false;
       get("ragStatus").hidden = true;
@@ -417,7 +437,7 @@
       if (!item) {
         answer.innerHTML = `<p class="rag-intro">上一轮结果中没有第 ${index} 条，请从已展示的引用中选择。</p>`;
       } else {
-        const author = item.type === "论文" ? names(item.authors) : names(item.applicant);
+        const author = PAPER_INTERFACES.has(sourceInterface(item)) ? names(item.authors) : names(item.applicant);
         answer.innerHTML = `<p class="rag-intro">追问：基于上一轮检索结果，未重新检索。</p><h2>第 ${index} 条引用</h2><p class="rag-source-summary"><strong>${esc(item.title)}</strong></p><p>${author ? "作者/申请人：" + esc(author) + "。" : ""}来源：${esc(item.source || item.type)}。${esc(sourceText(item))}${citations([item.id])}</p>`;
       }
       showAnswerActions();
@@ -439,19 +459,19 @@
       answer.innerHTML = `<p class="rag-intro">已在上一轮结果中筛选：${esc(labels.join("、"))}，命中 ${filtered.length} 条，未重新检索。</p>${filtered.length ? `<h2>筛选结果</h2><ol class="rag-conclusions">${filtered.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source))}${citations([source.id])}</li>`).join("")}</ol>` : `<p>上一轮结果中没有符合条件的条目，可以调整筛选条件或重新检索。</p>`}`;
       showAnswerActions();
     }
-    function submit(rawQuery) {
+    function submit(rawQuery,force=false) {
       const raw = String(rawQuery || "").trim();
       const timeoutMode = /超时演示/u.test(raw);
       const value = raw.replace(/超时演示/gu, "").replace(/\s+/gu, " ").trim();
       if (!value) { renderIdle(); return Promise.resolve(false); }
       if (OUT_OF_SCOPE.test(value)) { renderOutOfScope(value); return Promise.resolve(true); }
-      if (status === "ready" && lastQuery && value !== lastQuery) {
+      if (!force && status === "ready" && lastQuery && value !== lastQuery) {
         const kind = classifyFollowup(value);
-        if (kind === "reference") { renderReference(value); return Promise.resolve(true); }
-        if (kind === "filter") { applyFilter(value); return Promise.resolve(true); }
+        if (kind === "reference") { followupView=true; renderReference(value); return Promise.resolve(true); }
+        if (kind === "filter") { followupView=true; applyFilter(value); return Promise.resolve(true); }
       }
-      if (query === value && ["ready", "loading", "empty"].includes(status)) return Promise.resolve(true);
-      cancel(); query = value; status = "loading"; sourceType = "全部"; sources = []; groups = []; highlighted = ""; expandedSources.clear();
+      if (!force && !followupView && query === value && ["ready", "loading", "empty"].includes(status)) return Promise.resolve(true);
+      cancel(); followupView=false; query = value; status = "loading"; sourceType = "全部"; sources = []; groups = []; highlighted = ""; expandedSources.clear();
       sourcePages.clear();
       citationNumbers.clear();
       const retrieved = retrieve(query);
@@ -462,7 +482,7 @@
       const ticket = revision;
       const stillLoading = () => ticket === revision && status === "loading";
       get("ragQuestionTitle").textContent = query;
-      get("ragUserMessage").hidden = false;
+      get("ragUserMessage").hidden = false; panel.querySelector(".rag-answer-scroll").scrollTop = 0;
       get("ragQueryInput").value = "";
       get("ragComposerError").hidden = true;
       get("ragStatus").hidden = false; get("ragStatus").open = true;
@@ -526,7 +546,7 @@
         sourcePages.set(sourceType, Math.floor(index / PAGE_SIZE) + 1);
         highlighted = source.id;
         expandedSources.add(source.id);
-        if (status === "ready" && sourceType !== "全部") renderAnswer();
+        if (status === "ready" && !cite.closest(".sk-output") && !followupView) renderAnswer();
         renderSources();
         const card = get("rag-source-" + source.id); card?.scrollIntoView({ behavior: "auto", block: "nearest" }); card?.focus({ preventScroll: true }); return;
       }
@@ -535,7 +555,7 @@
         sourceType = tab.dataset.ragType;
         renderSources();
         get("ragSourceList").scrollTop = 0;
-        if (status === "ready") renderAnswer();
+        if (status === "ready") { renderAnswer(); panel.querySelector(".rag-answer-scroll").scrollTop=0; }
         return;
       }
       const pageButton = event.target.closest("[data-rag-page]");
@@ -577,7 +597,7 @@
       const prefill = event.target.closest("[data-rag-prefill]");
       if (prefill) {
         const input = get("ragQueryInput");
-        input.value = prefill.dataset.ragPrefill;
+        input.value = prefill.dataset.ragPrefill; input.dispatchEvent(new Event("input"));
         input.focus();
         return;
       }
@@ -589,7 +609,31 @@
       }
     });
     renderIdle();
-    return Object.freeze({ submit, cancel, input: get("ragQueryInput"), title: get("ragQuestionTitle"), snapshot: () => ({ query, status, sourceType, sources: sources.map(source => ({ id: source.id, type: source.type })) }) });
+
+    // 引用编号以检索时的排序为准。筛选追问改变本轮范围，翻页和查阅分类不改变。
+    function answerLimit(hasPatent) {
+      return hasPatent ? "结论基于资料摘要，专利方案的实际效果仍需验证。" : "结论基于本轮资料摘要。";
+    }
+    function snapshot() {
+      return { query, status, sourceType, followupView,
+        sources: orderedSources("全部").map(source => {
+          const kind = sourceInterface(source);
+          const people = list => (list || []).map(x => typeof x === "string" ? x : x.name).filter(Boolean);
+          return {
+            id:source.id, number:citationNumbers.get(source.id), type:kind, isPaper:PAPER_INTERFACES.has(kind), isPatent:kind==="专利",
+            title:source.title, abstract:sourceText(source), year:sourceDate(source).slice(0,4), date:sourceDate(source),
+            authors:people(source.authors), applicant:people(source.applicant), journal:source.source || "", tags:source.domainTags || source.tags || []
+          };
+        }),
+        // 对照表中的论文和专利要点与对应资料的 ID 一同传递，保留各自的引用。
+        topics: groups.map(({title,paper,patent,conclusion,relation,paperPoint,patentPoint}) => ({
+          title,paper,patent,conclusion,relation,paperPoint,patentPoint,
+          limit:answerLimit(sources.some(s => sourceInterface(s) === "专利"))
+        }))
+      };
+    }
+    return Object.freeze({ submit, cancel, input:get("ragQueryInput"), title:get("ragQuestionTitle"), snapshot, classifyFollowup });
+
   }
   root.PortalAiRagSearch = Object.freeze({ create });
 })(typeof window !== "undefined" ? window : globalThis);
