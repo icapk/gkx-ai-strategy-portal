@@ -285,91 +285,37 @@
 .ai-rag-workspace .sk-note dt { color: var(--rag-muted); font-size: 12px; line-height: 22px; }
 .ai-rag-workspace .sk-note dd { margin: 0; font-size: 13px; line-height: 22px; }
 
-.ai-rag-workspace .sk-output-note {
-  margin: 0;
-  padding: 8px 16px;
-  border-top: 1px solid #e9f0fb;
-  background: #fff;
-  color: var(--rag-muted);
-  font-size: 12px;
-  line-height: 18px;
+/* 单次调用只显示一行状态，结束后在原位置显示结果或提示。 */
+.ai-rag-workspace .rag-answer-followups button:disabled {
+  color:var(--rag-muted);
+  opacity:.65;
+  cursor:default;
+  background:transparent;
 }
-
-.ai-rag-workspace .sk-output-name { display: flex; align-items: center; gap: 8px; }
-.ai-rag-workspace .sk-output-kind {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: #e8f3ff;
-  color: var(--rag-blue);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 400;
-  line-height: 18px;
+.ai-rag-workspace .sk-running {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px 16px;
+  background:#f5f8ff;
+  color:#284d93;
+  border-radius:9px;
+  font-size:14px;
+  line-height:22px;
 }
-
-/* ---------- Agent 执行链路：意图识别、加载 skill、执行、产物 ---------- */
-.ai-rag-workspace .sk-chain-tag {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: #f2f3f5;
-  color: var(--rag-muted);
-  font-size: 11px;
-  line-height: 18px;
+.ai-rag-workspace .sk-running::before {
+  content:"";
+  width:14px;
+  height:14px;
+  border:2px solid #c6d8fa;
+  border-top-color:var(--rag-blue);
+  border-radius:50%;
+  animation:sk-wait .85s linear infinite;
 }
+@keyframes sk-wait { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .ai-rag-workspace .sk-running::before{animation:none} }
 
-.ai-rag-workspace .sk-run { flex-wrap: wrap; }
-
-.ai-rag-workspace .sk-substeps {
-  flex: 0 0 100%;
-  margin: 6px 0 2px;
-  padding: 0 0 0 12px;
-  border-left: 1px solid #eef1f6;
-  list-style: none;
-}
-
-.ai-rag-workspace .sk-substep {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 2px 0;
-  color: var(--rag-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.ai-rag-workspace .sk-substep[data-state="waiting"] { opacity: 0.7; }
-.ai-rag-workspace .sk-substep > i { position: relative; width: 14px; height: 14px; flex: 0 0 14px; margin-top: 2px; border-radius: 50%; background: #f2f3f5; }
-.ai-rag-workspace .sk-substep[data-state="running"] > i { background: var(--rag-blue-soft); }
-.ai-rag-workspace .sk-substep[data-state="running"] > i::before {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--rag-blue);
-  content: "";
-}
-
-.ai-rag-workspace .sk-substep[data-state="complete"] > i { background: #e7f2ed; color: #376d59; }
-.ai-rag-workspace .sk-substep[data-state="complete"] > i::before { font-size: 10px; line-height: 14px; text-align: center; content: "✓"; }
-.ai-rag-workspace .sk-substep > span { flex: 0 0 auto; color: var(--rag-text); font-weight: 500; }
-.ai-rag-workspace .sk-substep[data-state="running"] > span { color: var(--rag-blue); }
-.ai-rag-workspace .sk-substep > em { min-width: 0; color: var(--rag-muted); font-style: normal; }
-
-/* 技能做完后，小步收成一行，只留名称和对勾 */
-.ai-rag-workspace .sk-run[data-state="complete"] .sk-substeps { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
-.ai-rag-workspace .sk-run[data-state="complete"] .sk-substep { padding: 0; }
-.ai-rag-workspace .sk-run[data-state="complete"] .sk-substep > em { display: none; }
-
-/* ---------- PPT 产物：缩略图、一页幻灯片、翻页预览 ---------- */
-.ai-rag-workspace .sk-deck {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-
+/* 文件预览中的缩略图和幻灯片 */
 .sk-deck-thumb {
   display: block;
   width: 100%;
@@ -673,27 +619,9 @@
   #skLogin p{font-size:14px;color:var(--rag-muted)}
   #skLogin form{display:flex;justify-content:end;gap:10px;margin-top:20px}
   .ai-rag-workspace .sk-results{margin:8px var(--rag-content-inset) 24px}
-  .ai-rag-workspace .sk-process{margin:0;border-color:#e0e9f7;border-radius:9px}
-  .ai-rag-workspace .sk-process summary{color:#2454c7;background:#f2f7ff;gap:9px;padding:10px 14px}
-  .ai-rag-workspace .sk-process summary span{font-weight:400}
-  .ai-rag-workspace .sk-process summary:after{margin-left:auto}
-  .ai-rag-workspace .sk-process .rag-process-tree{padding:16px 18px;display:grid;gap:11px;list-style:none}
-  .ai-rag-workspace .sk-process .rag-process-step{margin:0!important;align-items:baseline;font-size:13px}
-  .ai-rag-workspace .sk-process .rag-process-step>div{flex:1}
-  .ai-rag-workspace .sk-process .rag-process-step>div strong{font-weight:550;color:var(--rag-text)}
-  .ai-rag-workspace .sk-process .rag-process-step>div p{display:inline;margin-left:10px}
-  .ai-rag-workspace .sk-process .sk-substeps{display:flex;margin:0 0 0 20px;flex-basis:95%;padding:5px 0 0;border:0;gap:16px}
-  .ai-rag-workspace .sk-process .sk-substep em{display:none}
-  .ai-rag-workspace .sk-process .sk-substep{padding:0;gap:5px}
-  .ai-rag-workspace .sk-process .sk-run[data-state="complete"] .sk-substeps{display:none}
-  .ai-rag-workspace .sk-result-nav{background:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:2;padding:12px 0;font-size:13px;border-bottom:1px solid var(--rag-line);margin-bottom:14px}
-  .ai-rag-workspace .sk-result-nav strong{margin-right:6px}
-  .ai-rag-workspace .sk-result-nav button{display:inline-flex;gap:5px;align-items:center;height:28px;padding:0 9px;border-radius:6px;color:#2b5ec4;background:#f2f6fc;font-size:13px;white-space:nowrap}
-  .ai-rag-workspace .sk-result-nav button:is(:hover,.is-current){background:#e1edff;color:#2049a9}
-  .ai-rag-workspace .sk-result-nav [data-sk-top]{margin-left:auto;color:var(--rag-muted);background:white}
   .ai-rag-workspace .sk-output{margin:0 0 16px;border:1px solid #dce5f3;border-radius:10px;background:#fff}
-  .ai-rag-workspace .sk-output-head{padding:14px 16px;background:#f7f9fd;flex-wrap:wrap}
-  .ai-rag-workspace .sk-output-title strong{font-size:16px;line-height:24px}
+  .ai-rag-workspace .sk-output-head{padding:12px 16px;background:#f8faff;flex-wrap:wrap}
+  .ai-rag-workspace .sk-output-title strong{font-size:15px;line-height:23px}
   .ai-rag-workspace .sk-output-actions{gap:6px}
   .ai-rag-workspace .sk-output-actions .sk-btn:not(.sk-btn-primary){background:none;border-color:transparent}
   .ai-rag-workspace .sk-output-body{font-size:14px;line-height:1.8;padding:16px 20px}
@@ -701,7 +629,6 @@
   .ai-rag-workspace .sk-output-body .sk-points li::marker{color:var(--rag-blue)}
   .ai-rag-workspace .sk-warning{padding:12px 14px;display:flex;align-items:center;gap:8px;color:#9a5b00;background:#fff9ef;border-radius:8px;margin-bottom:10px}
   .ai-rag-workspace .sk-warning span{margin-right:auto}
-  .ai-rag-workspace .sk-deck{margin:14px 0 8px}
   .sk-deck-full{max-width:calc((100vh - 180px)*16/9)}
   .sk-slide.is-cover,.sk-slide.is-end{background:#153e87}
   .sk-slide.is-cover h5,.sk-slide.is-cover li,.sk-slide.is-cover .sk-slide-kicker,.sk-slide.is-end h5,.sk-slide.is-end li{color:white}
@@ -718,26 +645,20 @@
  .ai-rag-workspace .sk-output-actions .sk-btn{padding:0 8px}
 }
 @media (min-width:721px){
- .ai-rag-workspace .sk-result-nav .sk-nav-actions{margin-left:auto;display:flex;align-items:center}
- .ai-rag-workspace .sk-result-nav .sk-nav-actions button{background:white;color:var(--rag-secondary);font-weight:400}
- .ai-rag-workspace .sk-result-nav .sk-nav-actions button:hover{background:#f5f8fc;color:var(--rag-blue)}
- .ai-rag-workspace [data-sk-details] svg{transform:rotate(90deg)}
- .ai-rag-workspace [data-sk-details][aria-expanded=true] svg{transform:rotate(270deg)}
- .ai-rag-workspace .sk-result-nav .has-warning{background:#fff7eb;color:#9e5500}
- .ai-rag-workspace .sk-result-nav{align-items:center}
- .ai-rag-workspace .sk-process .rag-process-step>div strong,.ai-rag-workspace .rag-answer-content strong{font-weight:600}
- .ai-rag-workspace .sk-output-title span{line-height:21px}
+ .ai-rag-workspace .rag-answer-content strong{font-weight:600}
+ .ai-rag-workspace .sk-output-title span{line-height:20px}
+ .ai-rag-workspace .sk-output-body:has(> .sk-asset:only-child > .sk-file:only-child){padding:0}
+ .ai-rag-workspace .sk-asset:only-child > .sk-file:only-child {border:0;padding:19px 17px;gap:12px}
+ .ai-rag-workspace .sk-file-main strong {font-size:14px;font-weight:550}
+ .ai-rag-workspace .sk-file .sk-btn {padding:0 14px;height:32px;font-size:13px}
+ .ai-rag-workspace .sk-grid-wrap:not(.sk-sheet *) .sk-table {font-size:14px;margin:0}
+ .ai-rag-workspace .sk-grid-wrap th,.ai-rag-workspace .sk-grid-wrap td {padding:8px 12px}
+ .ai-rag-workspace .sk-output-body:has(> .sk-result-link:first-child) {padding:4px 16px}
+ .ai-rag-workspace .sk-results .sk-output-body .sk-result-link span:first-of-type {min-width:0;overflow-wrap:anywhere}
 }
 @media(min-width:1280px) and (max-width:1359px){
  body:has(#searchResultsPage.is-ai:not([hidden])) #siteHeader .profile-wrap{margin-left:16px}
  body:has(#searchResultsPage.is-ai:not([hidden])) #messageCenterBadge{left:78px}
-}
-@media(min-width:721px){
- .ai-rag-workspace #skBackToResults{margin-left:auto;white-space:nowrap;background:none;padding:4px 0 4px 8px;color:var(--rag-blue);font-size:13px}
- .ai-rag-workspace #skBackToResults:hover{text-decoration:underline}
- .ai-rag-workspace .sk-result-nav .is-current{box-shadow:inset 0 0 0 1px #b8d0ff}
- .ai-rag-workspace .sk-process .rag-process-step[data-state=running] strong{color:var(--rag-blue)}
- .ai-rag-workspace .sk-process .rag-process-step .rag-process-state{font-size:12px}
 }
 .sk-slide li span{text-wrap:balance}
 
@@ -783,11 +704,9 @@
 .ai-rag-workspace .sk-warning { align-items:center; padding:15px 18px; gap:10px; line-height:1.7; font-size:14px; }
 .ai-rag-workspace .sk-warning[hidden] { display:none; }
 .ai-rag-workspace .sk-warning > svg { flex:none; align-self:flex-start; margin-top:3px; }
-.ai-rag-workspace .sk-warning div { margin-right:auto; }
 .ai-rag-workspace .sk-warning p { margin:0; }
 .ai-rag-workspace .sk-warning.is-notice { background:#f5f8fd; color:#3e5579; }
 .ai-rag-workspace .sk-warning.is-notice > svg { color:var(--rag-blue); }
-.ai-rag-workspace .sk-warning .sk-btn { flex:none; }
 .ai-rag-workspace .sk-file-error { color:#995506; }
 .sk-media-viewer {
   width:min(1080px,92vw);

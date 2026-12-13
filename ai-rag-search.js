@@ -394,7 +394,8 @@
       const additional = orderedSources("全部").filter(source => !covered.has(source.id));
       const otherResources = additional.length ? `<h2>其他资源线索</h2><ul>${additional.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source) || TAB_LABEL[sourceInterface(source)])}${citations([source.id])}</li>`).join("")}</ul>` : "";
 
-      const evidence = [paperCount && `${paperCount} 篇论文`,patentCount && `${patentCount} 项专利`,additional.length && `${additional.length} 条其他资料`].filter(Boolean).join("、");
+      const otherCount = sources.length - paperCount - patentCount;
+      const evidence = [paperCount && `${paperCount} 篇论文`,patentCount && `${patentCount} 项专利`,otherCount && `${otherCount} 条其他资料`].filter(Boolean).join("、");
       const heading = hasPatent && paperCount ? "论文与专利对照" : hasPatent ? "专利方案" : "论文要点";
       const table = `<table class="rag-comparison"><thead><tr><th>研究方向</th>${paperCount ? "<th>论文研究</th>" : ""}${hasPatent ? "<th>专利方案</th>" : ""}</tr></thead><tbody>${paperCount ? rows : rows.replace(/<td>本次未检索到相关论文资料<\/td>/gu,"")}</tbody></table>`;
       answer.innerHTML = `<h2 class="sk-overview"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M10 2Q11 10 19 11Q11 12 10 21Q9 12 1 11Q9 10 10 2M19 0Q19.5 4 23 5Q19.5 6 19 10Q18 6 14 5Q18 4 19 0M19 15Q19.5 18 23 19Q19.5 19.5 19 23Q18 19.5 15 19Q18 18 19 15"/></svg>AI 总结<span>基于 ${esc(evidence)}</span></h2>

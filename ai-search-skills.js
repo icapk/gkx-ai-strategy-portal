@@ -9,7 +9,6 @@
   const STORE_KEY = "portal.ai-search.skills.installed.preview.v3";
 
   const doc = root.document;
-  const reducedMotion = () => root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const ICONS = {
@@ -113,12 +112,6 @@
     return `<div class="sk-slide is-${slide.kind}"><span class="sk-slide-kicker">${kicker}</span><h5>${esc(slide.title)}</h5><ul>${slide.points.map((point, order) => `<li><i>${order + 1}</i><span>${esc(point)}</span></li>`).join("")}</ul></div>`;
   }
 
-  function deckThumbnails(slides) {
-    const picks = [...new Set([0, 1, 2, 3, slides.findIndex(s=>s.title.startsWith("主要结论"))])].filter(n => slides[n]);
-    return `<div class="sk-deck">${picks.map(index => `<button class="sk-deck-thumb" type="button" data-sk-deck-open="${index}" title="第 ${index + 1} 页：${esc(slides[index].title)}">${slideHtml(slides[index], index)}</button>`).join("")}</div>
-      <p class="sk-deck-more">共 ${slides.length} 页，点任意一页翻看全部</p>`;
-  }
-
   function buildReferences(sources) {
     return `<p>按 GB/T 7714 整理本轮 ${sources.length} 条引用，复制后可以直接贴进稿件。</p>
       <ol class="sk-refs">${sources.map(source => `<li>[${source.number}] ${esc(reference(source))}</li>`).join("")}</ol>`;
@@ -189,37 +182,23 @@
       return {type:"link",name:t.title,url:link.href,description:"在门户中查看该主题的相关资料"};
     });
   }
-  // 演示选项只模拟下一次发送的第一项返回，真实技能列表、选择和发送仍走原流程。
+  // 只改变下一次演示的返回类型，选择与发送仍走同一条路径。
   const examples = {
-    text:["纯文本", (s,c)=>[textPart(buildReview(s,c))]],
+    text:["文本", (s,c)=>[textPart(buildReview(s,c))]],
     table:["表格", s=>[sourceTable(s)]],
     image:["图片", ()=>[imagePart()]],
-    file:["演示文稿", ()=>[filePart("PPT")]],
+    file:["文件（PPT）", ()=>[filePart("PPT")]],
     link:["链接", buildLinks],
-    multiple:["多个文件", (s,c)=>[textPart(`<p>本轮包含${esc(c.scope)}。涉及的主题包括${c.themes.map(t=>esc(t.title)).join("、")}。</p>`),
-      filePart("Word",{name:`${fileStem(c.query)}_汇报摘要.docx`,title:"汇报摘要"}),filePart("PPT")]],
-    mixed:["组合结果", buildClean],
-    preview:["预览不可用", ()=>[filePart("PPT",{noPreview:true})]],
-    partial:["部分文件保存失败", (s,c)=>[textPart(buildReview(s,c)),filePart("Word",{saveError:true})]],
+    unsuitable:["无法处理本轮资料"],
+    failed:["执行失败"],
     storage:["文件保存失败", ()=>[filePart("PPT",{saveError:true})]],
-    unsuitable:["不适用本次任务"],
-    missing:["输入条件不足"],
-    unknown:["无法判断原因"],
-    empty:["未返回有效内容", ()=>[]],
-    failed:["执行失败"]
+    preview:["文件无法预览", ()=>[filePart("PPT",{noPreview:true})]]
   };
 
-  function fallbackText(kind,name,required) {
-    switch(kind){
-      case "unsuitable": return `「${name}」不适用于本次 AI 搜索。请换一个技能处理本轮结果。`;
-      case "missing": return required
-        ? `使用「${name}」需要${required}。本轮资料中没有${required}，请调整检索问题后再试。`
-        : `本轮资料暂不满足「${name}」的使用条件。请调整检索问题后再试，或更换技能。`;
-      case "unknown": return `「${name}」暂时无法处理本轮搜索结果。请调整检索问题，或更换技能。`;
-      case "empty": return `「${name}」没有返回可展示的内容。请重试或更换技能。`;
-      case "storage": return `「${name}」生成的文件未能保存。请重试。`;
-      default: return `「${name}」执行失败，请重试。`;
-    }
+  function fallbackText(kind,name) {
+    if(kind==="storage")return `「${name}」生成的文件未能保存，请重新发送。`;
+    if(kind==="failed")return `「${name}」执行失败，请重新发送。`;
+    return `「${name}」暂时无法处理本轮搜索结果。请调整检索问题，或更换技能。`;
   }
 
   // ---------- 本地示例技能与输出模板。列表仅使用本人的安装记录 ----------
@@ -227,62 +206,32 @@
     {
       code: "SKILL202611270018", name: "文献综述", icon: "doc", tint: "blue", version: "V3", tags: ["文献", "写作"], category: "文献阅读",
       description: "按主题梳理研究进展，附引用和参考文献", installed: true,
-      about: "基于 AI 搜索本轮的引用结果，按研究主题归纳论文与专利的观点，生成一篇带引用编号的短综述，可以复制，也可以下载 Word。",
-      output: "含主要进展、研究依据和参考文献的综述",
-      steps: ["读取资料", "按主题归纳观点", "生成综述"],
-      stepNotes: count => [`读取本轮 ${count} 条资料和 AI 总结`, "论文与专利按研究主题配对", "逐条核对引用编号，生成参考文献"],
-      done: count => `已生成综述，含 ${count} 条参考文献`,
       build: (s,c)=>[textPart(buildReview(s,c)),filePart("Word")]
     },
     {
       code: "SKILL202611280031", name: "汇报PPT", icon: "ppt", tint: "purple", version: "V1", tags: ["汇报", "PPT"], category: "写作汇报",
       description: "将主要结论和引用做成可翻页的演示文稿", installed: true,
-      about: "把 AI 搜索本轮的综合结论和引用结果做成一份汇报 PPT，自动生成封面、资料概况、研究线索和结论页。不重新检索。",
-      output: "可翻页预览和下载的 .pptx 文件",
-      steps: ["读取资料", "搭建页面", "生成 PPT 文件"],
-      stepNotes: count => [`读取本轮 ${count} 条资料和 AI 总结`, "按研究概览、主题、结论和参考资料组织页面", "生成可下载的 .pptx 文件"],
-      done: () => "已生成汇报 PPT",
       build: ()=>[filePart("PPT")]
     },
     {
       code: "SKILL202611280047", name: "参考文献导出", icon: "list", tint: "teal", version: "V2", tags: ["引用", "导出"], category: "写作汇报",
       description: "按 GB/T 7714 整理本轮引用的参考文献", installed: false,
-      about: "把本轮引用的论文、专利按 GB/T 7714 格式整理成参考文献列表，可以复制，也可以导出 Word。",
-      output: "和页面引用编号一致的参考文献列表",
-      steps: ["读取资料", "按 GB/T 7714 排版", "生成参考文献列表"],
-      stepNotes: count => [`读取本轮 ${count} 条资料`, "论文按 [J]、专利按 [P] 排版", "核对作者、来源和年份"],
-      done: count => `已生成参考文献列表，共 ${count} 条`,
       build: s=>[textPart(buildReferences(s)),filePart("Word")]
     },
     {
       code: "SKILL202612010012", name: "论文精读", icon: "book", tint: "amber", version: "V1", tags: ["文献", "阅读"], category: "文献阅读",
       description: "逐篇精读引用结果，输出阅读笔记", installed: false,
-      about: "对本轮引用中的论文逐篇精读，按研究问题、主要做法、结论、可追读四个部分输出阅读笔记。",
-      output: "每篇论文一份阅读笔记，最多 3 篇",
-      steps: ["读取资料", "逐篇提炼问题、做法与结论", "生成阅读笔记"],
-      stepNotes: count => [`读取本轮 ${count} 条资料，其中选论文，最多 3 篇`, "逐篇提炼研究问题、主要做法和结论", "整理成阅读笔记"],
-      done: () => "已生成阅读笔记，最多 3 篇",
-      required: "论文", check: sources=>!sources.some(s=>s.isPaper)?"missing":"",
+      check: sources=>!sources.some(s=>s.isPaper)?"unsuitable":"",
       build: s=>[textPart(buildReading(s)),filePart("Word")]
     },
     {
       code: "SKILL202612020005", name: "研究趋势分析", icon: "trend", tint: "rose", version: "V1", tags: ["趋势", "分析"], category: "数据处理",
       description: "统计本轮引用的年份和类型分布，生成趋势图", installed: false,
-      about: "统计本轮引用的发表年份和类型分布，生成趋势图，并说明可以继续检索的方向。",
-      output: "趋势图（PNG）和一段说明",
-      steps: ["读取资料", "统计年份和类型分布", "生成趋势图"],
-      stepNotes: count => [`读取本轮 ${count} 条资料的年份和类型`, "按发表或公开年份、资料类型统计", "生成趋势图和一段说明"],
-      done: () => "已生成趋势图和一段说明",
       build: buildTrend
     },
     {
       code: "SKILL202611270062", name: "数据清洗助手", icon: "data", tint: "teal", version: "V2", tags: ["数据清洗", "Python"], category: "数据处理",
       description: "整理资料明细，检查缺失字段并导出表格", installed: false,
-      about: "检查检索结果的字段完整性，统一来源和日期格式，输出清洗后的表格和数据质量报告。",
-      output: "清洗后的表格（.xlsx）和数据质量报告",
-      steps: ["读取资料", "检查字段并统一格式", "生成表格和质量报告"],
-      stepNotes: count => [`读取本轮 ${count} 条记录`, "统一来源、日期字段的格式，去重", "生成 .xlsx 文件和质量报告"],
-      done: () => "已生成 .xlsx 表格和质量报告",
       build: buildClean
     }
   ];
@@ -312,10 +261,10 @@
     const changed=[...next].join(",")!==[...installed].join(",");
     if(!changed)return;
     installed=next;
-    const removed=selectedCodes.filter(code=>!installed.has(code));
-    if(removed.length){
-      selectedCodes=selectedCodes.filter(code=>installed.has(code));
-      toast(`已取消安装「${removed.map(c=>getSkill(c).name).join("、")}」，已从选择中移除`);
+    if(selectedCode && !installed.has(selectedCode)){
+      const removed=getSkill(selectedCode);
+      selectedCode="";
+      toast(`已取消安装「${removed.name}」，已从选择中移除`);
     }
     renderEntry();
     if(panelOpen)renderPanel(true);
@@ -329,7 +278,7 @@
       closePanel();
       clearRun();
       hideToast();
-      selectedCodes=[];
+      selectedCode="";
       installed=loadInstalled();
       renderEntry();
     });
@@ -360,13 +309,11 @@
   let workspace = null;    // .ai-rag-workspace
   let composer = null, input = null, chips = null, bar = null, panel = null, filterInput = null, turnTag = null;
   let installed = loadInstalled();
-  let selectedCodes = [];
+  let selectedCode = "";
   let panelOpen = false, slash = null, composing = false, filter = "", items = [], activeIndex = -1;
   let runToken = 0;        // 每次执行加一，用来丢弃过期的定时器
-  let timers = new Set();
+  const timers = new Set();
   let toastNode = null, toastTimer = 0;
-
-  const selectedSkills = () => selectedCodes.map(getSkill).filter(Boolean);
 
   function later(fn, ms) {
     const id = root.setTimeout(() => { timers.delete(id); fn(); }, ms);
@@ -393,6 +340,7 @@
     watchEntry();
     hookRag();
     bindEvents();
+    new MutationObserver(updateAction).observe(doc.getElementById("ragAnswerFollowups"),{childList:true});
     renderEntry();
 
     // 检索开始、结束时更新输入框的提示文字
@@ -411,12 +359,13 @@
   // 页面上所有「提交」都走这里：带技能的新一轮检索，等检索完成后接着执行技能
 
   function afterSubmit(value, core, force=false) {
-    const skills=selectedSkills();
+    if(!force && (running||pendingRun))return Promise.resolve(false);
+    const skill=getSkill(selectedCode);
     closePanel();
     const snap=core.snapshot();
     if(!force && !snap.followupView && String(value||"").trim()===snap.query && snap.status==="ready"){
       input.value="";
-      if(skills.length)runSkills(skills);
+      if(skill)runSkill(skill);
       else {updateAction();readingPane().scrollTop=0;}
       return Promise.resolve(true);
     }
@@ -427,18 +376,19 @@
     input.value="";
     doc.getElementById("ragComposerError").hidden=true;
     workspace.querySelector(".rag-answer-scroll").scrollTop=0;
-    pendingRun=skills.length>0;
+    pendingRun=!!skill;
     renderEntry();
-    if (skills.length) {
+    if (skill) {
       turnTag.hidden=false;
-      turnTag.querySelector("[data-sk-turn-name]").textContent=skills.map(s=>s.name).join("、");
+      turnTag.querySelector("[data-sk-turn-name]").textContent=skill.name;
       (function wait() {
         if(ticket!==runToken) return;
         const snap=core.snapshot();
         if(snap.status==="loading") return later(wait,100);
         pendingRun=false;
         renderEntry();
-        if(snap.status==="ready" && snap.sources.length) runSkills(skills);
+        if(skill.code!==selectedCode){turnTag.hidden=true;return;}
+        if(snap.status==="ready" && snap.sources.length) runSkill(skill);
         else {turnTag.hidden=true; toast("本轮没有可用资料，未执行技能");}
       })();
     }
@@ -454,13 +404,12 @@
     composer.insertBefore(bar, doc.getElementById("ragSend"));
   }
 
-  const selectionLimit=5;
-
   const canUse = code => !loggedIn() ? "登录后可以使用技能" : offline ? "技能服务暂不可用" :
     !installed.has(code) ? "该技能已取消安装" : params.get("syncing")===code ? "该技能正在准备中" :
     params.get("unavailable")===code ? "依赖的 MCP 服务暂不可用" : "";
   function login() {
     if(doc.getElementById("skLogin"))return;
+    const caret=input.selectionStart;
     const dialog=doc.createElement("dialog");
     dialog.id="skLogin";
     dialog.setAttribute("aria-labelledby","skLoginTitle");
@@ -468,9 +417,15 @@
     workspace.append(dialog);
     dialog.addEventListener("close",async()=>{
       dialog.remove();
+      // 原生对话框恢复焦点时可能丢失选区。继续在原问题的斜杠位置筛选。
+      if(slash)input.setSelectionRange(caret,caret);
       if(dialog.returnValue!=="login") {if(slash)leaveSlash();updateAction();return;}
-      try {await identity.setDemoIdentity({userId:"demo-user",audience:"research"});renderEntry();openPanel();}
-      catch {if(slash)leaveSlash();updateAction();toast("演示账号登录失败，请重试");}
+      try {
+        await identity.setDemoIdentity({userId:"demo-user",audience:"research"});
+        renderEntry();
+        openPanel();
+        if(slash)input.setSelectionRange(caret,caret);
+      } catch {if(slash)leaveSlash();updateAction();toast("演示账号登录失败，请重试");}
     });
     dialog.showModal();
   }
@@ -488,8 +443,9 @@
       bar.innerHTML=`<button class="sk-trigger" aria-haspopup="dialog" aria-controls="skPanel" aria-expanded="false" type="button">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3.5a2.8 2.8 0 1 1 5 0H16a1 1 0 0 1 1 1v3.5a2.8 2.8 0 1 1 0 5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.5a2.8 2.8 0 1 0 0-5V8a1 1 0 0 1 1-1Z"/></svg>技能</button>`;
     }
-    chips.innerHTML=selectedSkills().map(s=>`<span class="sk-chip" data-sk-code="${s.code}" title="${esc(canUse(s.code)||s.description)}">
-       <span class="sk-chip-name">${esc(s.name)}</span><button class="sk-chip-x" type="button" aria-label="移除技能「${esc(s.name)}」">${icon("close",13)}</button></span>`).join("");
+    const s=getSkill(selectedCode);
+    chips.innerHTML=s?`<span class="sk-chip" data-sk-code="${s.code}" title="${esc(canUse(s.code)||s.description)}">
+       <span class="sk-chip-name">${esc(s.name)}</span><button class="sk-chip-x" type="button" aria-label="移除技能「${esc(s.name)}」">${icon("close",13)}</button></span>`:"";
     updateAction();
     fitPanel();
   }
@@ -499,19 +455,16 @@
     const value=input.value.trim();
     const fresh=!!value && !slash;
     const submit=doc.getElementById("ragSend");
-    const skills=selectedSkills();
-    const selected=skills.length>0;
+    const selected=getSkill(selectedCode);
     const waiting=snap.status==="loading"||pendingRun;
-    const target=skills.length>1?` ${skills.length} 个技能`:skills[0]?.name;
-    const label=running?"执行中":waiting?"检索中":selected?(fresh?"搜索并执行":"执行")+target:"发送问题";
-    const scope=`本轮 ${snap.sources.length} 条资料和 AI 总结`;
+    const label=running?"执行中":waiting?"检索中":selected?(fresh?"搜索并执行":"执行")+selected.name:"发送问题";
     input.placeholder=!ready?(offline?"输入想要检索的问题":"输入想要检索的问题，或输入 / 选择技能"):
-      skills.length>1?`使用${scope}，依次执行 ${skills.length} 个技能`:
-      selected?`直接使用${scope}，或输入新问题重新搜索`:
+      selected?`直接使用本轮 ${snap.sources.length} 条资料和 AI 总结，或输入新问题重新搜索`:
       offline?"继续提问":"继续提问，或输入 / 选择技能";
     submit.setAttribute("aria-label",label);
     submit.title=label;
     submit.disabled=Boolean(running||waiting||slash||(!fresh&&!(selected&&ready)));
+    workspace.querySelectorAll("[data-rag-question]").forEach(b=>b.disabled=running||waiting);
     const trigger=bar.querySelector(".sk-trigger");
     trigger.title=offline?"技能服务暂不可用":"选择技能";
     trigger.disabled=offline||running||waiting;
@@ -519,18 +472,12 @@
   }
   function changeSelection(code){
     if(running||pendingRun||!getSkill(code))return false;
-    if(selectedCodes.includes(code)){
-      selectedCodes=selectedCodes.filter(c=>c!==code);
+    if(selectedCode===code){
+      selectedCode="";
     }else{
       const blocked=canUse(code);
       if(blocked){toast(blocked);return false;}
-      if(selectedCodes.length>=selectionLimit){
-        const message=`每次最多选择 ${selectionLimit} 个技能`;
-        if(panelOpen)panel.querySelector(".sk-tip").textContent=message;
-        else toast(message);
-        return false;
-      }
-      selectedCodes=[...selectedCodes,code];
+      selectedCode=code;
     }
     doc.getElementById("ragComposerError").hidden=true;
     renderEntry();
@@ -547,7 +494,7 @@
     panel.setAttribute("aria-label","选择技能");
     panel.innerHTML=`<div class="sk-panel-search"><input type="search" placeholder="搜索技能" aria-label="搜索已安装的技能" autocomplete="off" aria-controls="skList"></div>
       <div class="sk-slash-head">选择技能<span>↑↓ 切换　↵ 确认　Esc 退出</span></div>
-      <div id="skList" class="sk-panel-body" role="listbox" aria-label="已安装的技能" aria-multiselectable="true"></div>
+      <div id="skList" class="sk-panel-body" role="listbox" aria-label="已安装的技能"></div>
       <div class="sk-tip" role="status"></div>
       <div class="sk-panel-foot"><button class="sk-hub-link" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>去技能广场添加${icon("external",14)}</button></div>`;
     composer.parentElement.append(panel);
@@ -566,7 +513,7 @@
     panel.classList.toggle("is-empty",installed.size===0);
     panel.querySelector(".sk-tip").textContent="";
     list.innerHTML=available.map(s=>{
-      const chosen=selectedCodes.includes(s.code);
+      const chosen=selectedCode===s.code;
       const reason=canUse(s.code);
       const hint=reason||`${s.name} ${s.version} · ${s.description} · ${s.tags.join("、")}`;
       return `<div role="option" id="item-${s.code}" data-sk-item="${s.code}" aria-selected="${chosen}" aria-disabled="${!!reason}" title="${esc(hint)}" class="sk-item${chosen?" is-selected":""}">
@@ -673,35 +620,23 @@
     else filterInput.focus({preventScroll:true});
   }
 
-  const STAGE_MS = 480;   // 意图识别、加载 skill 各一步的时间
-  const SUB_MS = 620;     // 技能里每个小步的时间
   const decks = new WeakMap();   // PPT 产物和它的页面数据
   let viewer = null, deckState = null;   // 翻页预览的浮层
 
   const simulatedFailures=new Set();
-  let pendingRun=false, running=false, results=null, runOrder=[], runScope=null;
+  let pendingRun=false, running=false, results=null;
   const readingPane=()=>workspace.querySelector(".rag-answer-scroll");
   function clearRun(){
     ++runToken;
     clearTimers();
     running=pendingRun=false;
-    doc.getElementById("skBackToResults")?.remove();
     releaseFiles(results);
     results?.remove();
     results=null;
-    runOrder=[];
-    runScope=null;
     turnTag.hidden=true;
     closeDeck();
   }
-  function gotoResult(code){
-    const area=readingPane();
-    const node=results?.querySelector(`[data-output="${code}"]`);
-    if(!node)return;
-    const offset=node.getBoundingClientRect().top-area.getBoundingClientRect().top-results.querySelector(".sk-result-nav").offsetHeight-10;
-    area.scrollBy({top:offset,behavior:reducedMotion()?"instant":"smooth"});
-    results.querySelectorAll("[data-sk-jump]").forEach(b=>b.classList.toggle("is-current",b.dataset.skJump===code));
-  }
+
   // 原型仅在本标签页为当前轮保存示例文件。正式环境由门户保存文件并校验访问权限。
   const assetPrefix="portal.skills.demo.asset.";
   const files=new WeakMap();
@@ -776,56 +711,14 @@
     viewer.showModal();
   }
 
-  function recordCall(skill,outcome,seconds) {
-    // 仅在当前演示会话记录调用状态，不保存用户问题和资料内容。
-    try {
+  function recordCall(skill,state){
+    // 只保留演示联调所需的技能标识和结果，不在页面展示调用日志。
+    try{
       const key="portal.skills.demo.calls";
       const logs=JSON.parse(root.sessionStorage.getItem(key)||"[]");
-      logs.push({code:skill.code,version:skill.version,state:outcome,seconds,at:Date.now()});
+      logs.push({code:skill.code,version:skill.version,state,at:Date.now()});
       root.sessionStorage.setItem(key,JSON.stringify(logs));
     }catch{}
-  }
-
-  function refreshNav(){
-    const links=results.querySelector(".sk-result-nav");
-    const count=results.querySelectorAll(".sk-output").length;
-    links.hidden=false;
-    let shortcut=doc.getElementById("skBackToResults");
-    if(!shortcut){
-      shortcut=doc.createElement("button");
-      shortcut.type="button";
-      shortcut.id="skBackToResults";
-      doc.getElementById("ragUserMessage").append(shortcut);
-    }
-    shortcut.hidden=!results.querySelector("[data-output]:not([hidden])");
-    shortcut.textContent=count?"查看生成结果 ("+count+") ↓":"查看执行结果 ↓";
-    const items=runOrder.map(s=>{
-      const node=results.querySelector(`[data-output="${s.code}"]`);
-      if(!node || node.hidden)return "";
-      const error=node.matches(".sk-warning")?node:node.querySelector(".sk-warning:not([hidden]),.sk-file-error");
-      return `<button type="button" data-sk-jump="${s.code}"${error?' class="has-warning"':""}>${icon(s.icon,15)}${esc(s.name)}${error?" · "+(error.dataset.label||"部分完成"):""}</button>`;
-    }).join("");
-    links.innerHTML=`<strong>${count?`已生成 ${count} 组结果`:"执行结果"}</strong>${items}<span class="sk-nav-actions">
-      ${running?"":`<button type="button" data-sk-details aria-controls="skProcess" aria-expanded="false">最近执行详情 ${icon("chevron-right",13)}</button>`}
-      <button type="button" data-sk-top>返回总结 ↑</button></span>`;
-    updateActiveResult();
-  }
-  function updateActiveResult(){
-    if(!results)return;
-    const area=readingPane();
-    const line=area.getBoundingClientRect().top+results.querySelector(".sk-result-nav").offsetHeight+24;
-    const cards=[...results.querySelectorAll("[data-output]:not([hidden])")];
-    const bottom=area.scrollTop+area.clientHeight>=area.scrollHeight-2;
-    const visible=bottom?cards.at(-1):cards.filter(n=>n.getBoundingClientRect().top<=line).pop()||cards[0];
-    results.querySelectorAll("[data-sk-jump]").forEach(b=>b.classList.toggle("is-current",b.dataset.skJump===visible?.dataset.output));
-  }
-
-  function addResult(skill,node){
-    const slot=results.querySelector(`[data-output="${skill.code}"]`);
-    node.dataset.output=skill.code;
-    releaseFiles(slot);
-    slot.replaceWith(node);
-    refreshNav();
   }
 
   function openDeck(output, index) {
@@ -867,199 +760,93 @@
     deckState = null;
   }
 
-  // 链路上的一步：圆点、名称、一行说明、右侧状态
-  function chainStep(stage, title) {
-    const step = doc.createElement("li");
-    step.className = "rag-process-step sk-stage";
-    step.dataset.skStage = stage;
-    step.dataset.state = "waiting";
-    step.hidden = true;
-    step.innerHTML = `<span class="rag-process-marker" aria-hidden="true"></span><div><strong>${title}</strong><p></p></div><span class="rag-process-state"></span>`;
-    return step;
-  }
-
-  function enterStage(step, note) {
-    step.hidden = false;
-    step.dataset.state = "running";
-    step.querySelector("p").textContent = note;
-    const label = step.querySelector(".rag-process-state");
-    label.textContent = "进行中";
-    label.classList.remove("sr-only");
-  }
-
-  function finishStage(step, note, seconds) {
-    step.dataset.state = "complete";
-    step.querySelector(".rag-process-marker").textContent = "✓";
-    if (note) step.querySelector("p").textContent = note;
-    const label = step.querySelector(".rag-process-state");
-    label.textContent = `${seconds.toFixed(1)} 秒`;
-    label.classList.remove("sr-only");
-  }
-
-  // 「执行 · 技能」这一步下面的小步
-  function setSub(step, index, state, note) {
-    const item = step.querySelectorAll(".sk-substep")[index];
-    if (!item) return;
-    item.dataset.state = state;
-    if (note) item.querySelector("em").textContent = note;
-  }
-
-  // 选择代表下一次发送的任务，历史成果按本轮和技能分别保留。
-  function runSkills(skills) {
-    if(running || pendingRun || !skills.length)return;
+  // 一次发送只加载一个技能。结果跟在 AI 总结下方，不在不同技能之间传递产物。
+  function runSkill(chosen) {
+    if(running || pendingRun || !chosen)return;
     if(!loggedIn())return login();
-    refreshInstalled();
     closePanel();
     hideToast();
+    refreshInstalled();
+    if(selectedCode!==chosen.code)return;
     const snap=rag.snapshot();
-    if(snap.status!=="ready" || !snap.sources.length) return toast("本轮没有可用资料，请先搜索");
-    skills=applyExample(skills);
-    const key=JSON.stringify([snap.query,snap.sources.map(s=>[s.id,s.number])]);
-    if(!results || runScope.key!==key){
-      doc.getElementById("skBackToResults")?.remove();
-      releaseFiles(results);
-      results?.remove();
-      runScope={key,sources:snap.sources,query:snap.query,themes:groupThemes(snap.sources,snap.topics)};
-      runOrder=[];
+    if(snap.status!=="ready" || !snap.sources.length)return toast("本轮没有可用资料，未执行技能");
+    const skill=applyExample(chosen);
+    const token=++runToken;
+    const {sources,query,topics}=snap;
+    if(!results){
       results=doc.createElement("section");
       results.className="sk-results";
-      results.innerHTML=`<nav class="sk-result-nav" aria-label="生成结果" hidden></nav>`;
+      results.setAttribute("aria-label","技能结果");
       doc.getElementById("ragAnswerContent").after(results);
-    }
-    for(const skill of skills){
-      if(runOrder.some(s=>s.code===skill.code))continue;
-      runOrder.push(skill);
-      const slot=doc.createElement("div");
-      slot.dataset.output=skill.code;
-      slot.hidden=true;
-      results.append(slot);
     }
     running=true;
     renderEntry();
-    const {sources,themes}=runScope;
-    const token=++runToken;
-    const process=doc.createElement("details");
-    process.id="skProcess";
-    process.className="rag-status sk-process";
-    process.dataset.state="running";
-    process.open=true;
-    process.innerHTML=`<summary>${icon("spark",17)}<strong>Agent 执行</strong><span aria-live="polite"></span></summary>
-      <ol class="rag-process-tree"></ol>`;
-    results.querySelector("#skProcess")?.remove();
-    results.prepend(process);
-    if(results.querySelector('.sk-output'))refreshNav();
-    const steps=process.querySelector("ol");
-    const say=text=>process.querySelector("summary span").textContent=text;
-    const intent=chainStep("intent","意图识别");
-    const load=chainStep("load","加载技能");
-    const runs=skills.map(skill=>{
-      const step=chainStep("run",`执行 · ${skill.name}`);
-      step.dataset.skStep=skill.code;
-      step.classList.add("sk-run");
-      step.insertAdjacentHTML("beforeend",`<ol class="sk-substeps">${skill.steps.map(name=>`<li class="sk-substep" data-state="waiting"><i></i><span>${esc(name)}</span><em></em></li>`).join("")}</ol>`);
-      return step;
-    });
-    const output=chainStep("output","产出");
-    steps.append(intent,load,...runs,output);
-    enterStage(intent,`本轮 ${sources.length} 条资料和 AI 总结，不重新检索`);
-    say(`准备执行${skills.map(s=>s.name).join("、")}`);
+    results.querySelector(".sk-warning")?.remove();
+    const progress=doc.createElement("div");
+    progress.className="sk-running";
+    progress.setAttribute("role","status");
+    progress.textContent=`正在执行「${skill.name}」`;
+    results.append(progress);
     const area=readingPane();
-    const moveToStart=()=>{area.scrollTop+=results.getBoundingClientRect().top-area.getBoundingClientRect().top-10;};
-    moveToStart();
-    const startPosition=area.scrollTop;
-    process.addEventListener("toggle",()=>{
-      if(process.dataset.state!=="complete" || process.open)return;
-      process.hidden=true;
-      results?.querySelector("[data-sk-details]")?.setAttribute("aria-expanded","false");
-    });
-    const complete=[],missed=[];
-    const next=(ms,fn)=>later(()=>{if(token===runToken)fn();},ms);
-    next(STAGE_MS,()=>{
-      finishStage(intent,null,STAGE_MS/1000);
-      enterStage(load,"检查安装状态和依赖服务");
-      say("检查技能可用性");
-      next(STAGE_MS,()=>{
-        finishStage(load,skills.map(s=>`${s.name} ${s.version} · ${canUse(s.code)||"已安装，依赖可用"}`).join("　"),STAGE_MS/1000);
-        execute(0);
-      });
-    });
-    function execute(index){
-      if(index>=skills.length)return finish();
-      const skill=skills[index], step=runs[index];
-      const notes=skill.stepNotes(sources.length);
-      const seconds=skill.steps.length*SUB_MS/1000;
-      function skip(reason,state="skipped"){
-        const failed=state==="failed"||state==="empty"||state==="storage";
-        const label=({unsuitable:"不适用",missing:"条件未满足",unknown:"无法处理",empty:"无有效结果",storage:"保存失败",failed:"未完成"})[state]||"已跳过";
-        missed.push(skill);
-        step.hidden=false;
-        step.dataset.state="skipped";
-        step.querySelector(".rag-process-state").textContent=label;
-        step.querySelector("p").textContent=reason;
-        step.querySelector(".sk-substeps").remove();
-        const slot=results.querySelector(`[data-output="${skill.code}"]`);
-        const warning=doc.createElement("div");
-        warning.className="sk-warning"+(failed?"":" is-notice");
-        warning.dataset.reason=state;
-        warning.dataset.label=label;
-        warning.setAttribute("role","status");
-        warning.innerHTML=`${icon("info",18)}<div><p>${esc(state==="skipped"?skill.name+" · "+reason:reason)}</p></div>
-          ${failed?`<button type="button" class="sk-btn" data-sk-rerun="${skill.code}">重试</button><button type="button" class="sk-btn" data-sk-cancel="${skill.code}">取消</button>`:""}`;
-        if(slot.classList.contains("sk-output")){
-          warning.querySelector("p").append(" 上次生成的结果已保留。");
-          slot.querySelector(".sk-warning")?.remove();
-          slot.prepend(warning);
-        }else addResult(skill,warning);
-        recordCall(skill,state,failed?seconds:0);
-        next(150,()=>execute(index+1));
-      }
-      const reason=canUse(skill.code);
-      if(reason)return skip(reason);
-      const issue=skill.issue || skill.check?.(sources);
-      if(issue)return skip(fallbackText(issue,skill.name,skill.required),issue);
-      enterStage(step,"");
-      async function tick(i){
-        if(i===skill.steps.length) {
-          if(skill.sample==="failed" || (params.get("fail")===skill.code && !simulatedFailures.has(skill.code))){
-            simulatedFailures.add(skill.code);
-            return skip(fallbackText("failed",skill.name),"failed");
+    const reveal=node=>{
+      const top=node.getBoundingClientRect().top-area.getBoundingClientRect().top;
+      area.scrollTop+=top-18;
+    };
+    reveal(progress);
+    const start=area.scrollTop;
+
+    function finish(node,state){
+      if(token!==runToken){releaseFiles(node);return;}
+      const follow=Math.abs(area.scrollTop-start)<24;
+      if(node.classList.contains("sk-output")){
+        // 只在本次成功后替换同一技能的旧结果。失败不删除已保存文件。
+        const previous=results.querySelectorAll(`.sk-output[data-output="${skill.code}"]`);
+        for(const old of previous){
+          if(state==="storage" && old.querySelector("[data-sk-asset]")){
+            old.querySelector(".sk-output-title span").textContent="上次保存的结果";
+            continue;
           }
-          let node;
-          try {node=await renderOutput(skill,sources,themes,seconds,token);}
-          catch(error){
-            if(token!==runToken)return;
-            const kind=["storage","empty"].includes(error.message)?error.message:"failed";
-            return skip(fallbackText(kind,skill.name),kind);
-          }
-          if(token!==runToken||!node)return;
-          finishStage(step,node.querySelector(".sk-file-error")?"已保留可用内容，部分文件未能保存":skill.done(sources.length),seconds);
-          complete.push(`${skill.name}（${node.dataset.kind}）`);
-          recordCall(skill,node.querySelector(".sk-file-error")?"partial":"complete",seconds);
-          addResult(skill,node);
-          return execute(index+1);
+          releaseFiles(old);
+          old.remove();
         }
-        say(`${skill.name} · ${skill.steps[i]}`);
-        setSub(step,i,"running");
-        next(SUB_MS,()=>{setSub(step,i,"complete",notes[i]);tick(i+1);});
       }
-      tick(0);
+      node.dataset.output=skill.code;
+      progress.replaceWith(node);
+      running=false;
+      recordCall(skill,state);
+      renderEntry();
+      if(follow)reveal(node);
     }
-    function finish(){
-      enterStage(output,"正在整理生成结果");
-      next(320,()=>{
-        const atStart=Math.abs(area.scrollTop-startPosition)<24;
-        finishStage(output,complete.join("、")||"未生成内容",.32);
-        process.dataset.state="complete";
-        say([complete.length?`已返回 ${complete.length} 组结果`:"",missed.length?`${missed.length} 项未完成`:""].filter(Boolean).join("，"));
-        process.open=false;
-        process.hidden=true;
-        running=false;
-        refreshNav();
-        renderEntry();
-        if(atStart)moveToStart();
-        if(atStart && runOrder.length>1)gotoResult(skills[0].code);
-      });
+
+    function warn(kind,reason){
+      const warning=doc.createElement("div");
+      warning.className="sk-warning"+(kind==="failed"||kind==="storage"?"":" is-notice");
+      warning.setAttribute("role","status");
+      warning.dataset.reason=kind;
+      warning.innerHTML=`${icon("info",18)}<p>${esc(reason||fallbackText(kind,skill.name))}</p>`;
+      finish(warning,kind);
     }
+    const blocked=canUse(skill.code);
+    if(blocked)return warn("unavailable",blocked);
+    later(async()=>{
+      if(token!==runToken)return;
+      const reason=canUse(skill.code);
+      if(reason)return warn("unavailable",reason);
+      const issue=skill.issue || skill.check?.(sources);
+      if(issue)return warn(issue);
+      if(params.get("fail")===skill.code && !simulatedFailures.has(skill.code)){
+        simulatedFailures.add(skill.code);
+        return warn("failed");
+      }
+      try{
+        const node=await renderOutput(skill,sources,groupThemes(sources,topics),query,token);
+        if(!node)return;
+        finish(node,node.querySelector(".sk-file-error")?"storage":"complete");
+      }catch(error){
+        if(token!==runToken)return;
+        warn(error.message==="storage"?"storage":error.message==="empty"?"unsuitable":"failed");
+      }
+    },1350);
   }
   function tableHtml({headers,rows}) {
     const line=(cells,tag)=>"<tr>"+cells.map(c=>`<${tag}>${esc(c)}</${tag}>`).join("")+"</tr>";
@@ -1097,7 +884,7 @@
     const url=await persistFile(card,blob,name,token);
     if(!url)return;
     const size=(blob.size/1024).toFixed(1)+" KB";
-    const download=`<button class="sk-btn sk-btn-primary" type="button" data-sk-download>${icon("download",14)}下载 ${format}</button>`;
+    const download=`<button class="sk-btn sk-btn-primary" type="button" data-sk-download>${icon("download",14)}下载</button>`;
     if(format==="PNG"){
       card.innerHTML=`<button type="button" class="sk-image-preview" data-sk-media aria-label="放大查看图片"><img src="${url}" alt="${esc(part.title)}"></button>
         <div class="sk-image-caption"><span>${esc(name)} · ${size}</span><button type="button" class="sk-btn" data-sk-media>放大查看</button>${download}</div>`;
@@ -1108,14 +895,13 @@
       Excel:["XLSX","is-sheet","2 张表","data-sk-preview"],
       Word:["DOCX","is-doc","Word 文档","data-sk-media"]
     }[format];
-    const meta=part.noPreview?"暂时无法预览，请下载查看":info+" · 可在线预览";
+    const meta=part.noPreview?"暂时无法预览，请下载查看":info;
     card.innerHTML=`<div class="sk-file"><span class="sk-file-badge ${tint}">${badge}</span>
       <div class="sk-file-main"><strong title="${esc(name)}">${esc(name)}</strong><span>已保存 · ${size} · ${meta}</span></div>
       ${part.noPreview?"":`<button type="button" class="sk-btn" ${action}>预览</button>`}${download}</div>`;
     if(part.noPreview)return card;
     if(format==="PPT"){
       decks.set(card,{file:name,slides:context.slides});
-      card.insertAdjacentHTML("beforeend",deckThumbnails(context.slides));
     }else if(format==="Excel"){
       const quality=output.querySelector(".sk-grid-wrap");
       card.insertAdjacentHTML("beforeend",`<div class="sk-sheet" hidden><h3>本轮资料</h3>${tableHtml(sheetData(sources))}<h3>质量检查</h3>${quality?.outerHTML||""}</div>`);
@@ -1126,21 +912,19 @@
     return card;
   }
 
-  async function renderOutput(skill,sources,themes,seconds,token) {
+  async function renderOutput(skill,sources,themes,query,token) {
     const categories=new Map();
     sources.forEach(s=>{const type=s.isPaper?"论文":s.type;categories.set(type,(categories.get(type)||0)+1);});
     const scope=[...categories].map(([k,n])=>`${n} ${k==="论文"?"篇":k==="专利"?"项":"条"}${k}`).join("、");
-    const context={query:runScope.query,themes,scope,total:sources.length};
+    const context={query,themes,scope,total:sources.length};
     const parts=skill.build(sources,context);
     const output=doc.createElement("section");
     output.className="sk-output";
     output.setAttribute("aria-label",`${skill.name}生成结果`);
     output.innerHTML=`<header class="sk-output-head">
       <span class="sk-output-icon sk-tint-${skill.tint}">${icon(skill.icon,20)}</span>
-      <div class="sk-output-title"><strong>${esc(skill.name)}</strong><span>只用了本轮 ${sources.length} 条资料和 AI 总结 · ${seconds.toFixed(1)} 秒</span></div>
-      <div class="sk-output-actions">
-      <button class="sk-btn" type="button" data-sk-rerun="${skill.code}">${icon("retry",14)}重新执行</button>
-      </div></header><div class="sk-output-body"></div>`;
+      <div class="sk-output-title"><strong>${esc(skill.name)}</strong><span>基于本轮 ${sources.length} 条资料和 AI 总结</span></div>
+      <div class="sk-output-actions"></div></header><div class="sk-output-body"></div>`;
     const body=output.querySelector(".sk-output-body");
     const types=new Set();
     const append=(html,label)=>{
@@ -1151,12 +935,16 @@
     for(const part of parts){
       if(part.type==="text" && part.html?.trim())append(part.html,"文本");
       else if(part.type==="table" && part.headers?.length && part.rows?.length)append(tableHtml(part),"表格");
-      else if(part.type==="link")append(linkHtml(part),"链接");
+      else if(part.type==="link"){
+        const link=linkHtml(part);
+        if(link)append(link,"链接");
+        else if(part.name?.trim())append(`<p>${esc(part.name)}</p>`,"文本");
+      }
       else if(part.type==="file"||part.type==="image"){
         let asset;
         try{asset=await renderAsset(part,skill,sources,context,output,token);}
         catch{
-          body.insertAdjacentHTML("beforeend",'<p class="sk-file-error">文件未能保存，可重新执行该技能。其他内容仍可查看。</p>');
+          body.insertAdjacentHTML("beforeend",'<p class="sk-file-error">文件未能保存，请重新发送。</p>');
           continue;
         }
         if(token!==runToken){releaseFiles(output);return null;}
@@ -1367,33 +1155,27 @@
   }
 
   function buildDemoNote() {
-    const note = doc.createElement("div");
+    const note=doc.createElement("div");
     note.className="sk-demo-note";
     const options=keys=>keys.map(key=>`<option value="${key}">${examples[key][0]}</option>`).join("");
-    note.innerHTML=`<label title="模拟下次执行时第一个技能的返回内容"><select id="skSample" aria-label="切换示例数据，模拟下一次首个技能的返回">
+    note.innerHTML=`<label title="模拟下次执行时的返回内容"><select id="skSample" aria-label="切换示例数据，模拟下一次技能返回">
       <option value="">示例数据</option>
-      <optgroup label="模拟返回内容">${options(["text","table","image","file","link","mixed","multiple"])}</optgroup>
-      <optgroup label="模拟执行提示">${options(["unsuitable","missing","unknown","empty","failed","preview","storage","partial"])}</optgroup>
+      <optgroup label="模拟返回内容">${options(["text","table","image","file","link"])}</optgroup>
+      <optgroup label="模拟执行提示">${options(["unsuitable","failed","storage","preview"])}</optgroup>
       </select></label><button type="button" title="恢复默认技能和示例问题">${icon("retry",13)}重置演示</button>`;
     doc.querySelector("#searchResultsPage .portal-search-header").append(note);
     note.querySelector("select").addEventListener("change",event=>{
       const example=examples[event.target.value];
-      toast(example?`下次发送时，第一个技能将演示「${example[0]}」`:"已恢复默认示例");
+      toast(example?`下次发送时将演示「${example[0]}」`:"已恢复默认示例");
     });
   }
-  function applyExample(skills){
+  function applyExample(skill){
     const selector=doc.getElementById("skSample");
     const sample=selector.value;
-    if(!sample)return skills;
+    if(!sample)return skill;
     selector.value="";
-    const [label,build]=examples[sample];
-    const first={...skills[0],sample,check:null,required:"",
-      steps:["读取资料","执行技能","整理结果"],
-      stepNotes:n=>[`使用本轮 ${n} 条资料和 AI 总结`,"处理本轮资料","检查返回内容"],
-      done:()=>"已返回"+label};
-    if(build)first.build=build;
-    else if(sample!=="failed")first.issue=sample;
-    return [first,...skills.slice(1)];
+    const build=examples[sample][1];
+    return build?{...skill,check:null,build}:{...skill,issue:sample};
   }
 
   // ---------- 提示条 ----------
@@ -1441,22 +1223,6 @@
         if(find("[data-sk-deck-next]"))return showDeckPage(deckState.index+1);
         return;
       }
-      if(find("#skBackToResults") && results){
-        const area=readingPane();
-        area.scrollBy({top:results.getBoundingClientRect().top-area.getBoundingClientRect().top-8,behavior:reducedMotion()?"instant":"smooth"});
-        return;
-      }
-      if(find("[data-sk-details]")){
-        const details=results.querySelector("#skProcess");
-        const show=details.hidden;
-        details.hidden=!show;
-        details.open=show;
-        find("[data-sk-details]").setAttribute("aria-expanded",String(show));
-        readingPane().scrollTop+=results.getBoundingClientRect().top-readingPane().getBoundingClientRect().top-10;
-        return;
-      }
-      if(find("[data-sk-top]"))return readingPane().scrollTo({top:0,behavior:reducedMotion()?"instant":"smooth"});
-      if(find("[data-sk-jump]"))return gotoResult(find("[data-sk-jump]").dataset.skJump);
       if(find("[data-sk-copy]"))return copyOutput(find("[data-sk-copy]"));
       if(find("[data-sk-download]"))return saveFile(find(".sk-asset"));
       if(find("[data-sk-preview]")){
@@ -1465,15 +1231,6 @@
         detail.hidden=!detail.hidden;
         find("[data-sk-preview]").textContent=detail.hidden?"预览":"收起";
         return;
-      }
-      if(find("[data-sk-rerun]")){
-        if(running)return toast("当前技能执行完毕后可重试");
-        return runSkills([getSkill(find("[data-sk-rerun]").dataset.skRerun)]);
-      }
-      if(find("[data-sk-cancel]")){
-        const box=find(".sk-warning");
-        box.hidden=true;
-        refreshNav();
       }
     });
     doc.addEventListener("keydown",e=>{
@@ -1508,17 +1265,17 @@
       }
       if(e.key==="Enter" && e.target===input && !e.shiftKey){
         if(running||rag.snapshot().status==="loading"){stop();return;}
-        if(!input.value.trim() && selectedCodes.length){
+        if(!input.value.trim() && selectedCode){
           stop();
-          if(!doc.getElementById("ragSend").disabled)runSkills(selectedSkills());
+          if(!doc.getElementById("ragSend").disabled)runSkill(getSkill(selectedCode));
         }
       }
     },true);
     doc.addEventListener("submit",e=>{
       if(e.target!==composer)return;
-      if(!running&&!slash&&rag.snapshot().status!=="loading"&&(!selectedCodes.length||input.value.trim()))return;
+      if(!running&&!pendingRun&&!slash&&rag.snapshot().status!=="loading"&&(!selectedCode||input.value.trim()))return;
       e.preventDefault();e.stopImmediatePropagation();
-      if(!doc.getElementById("ragSend").disabled)runSkills(selectedSkills());
+      if(!doc.getElementById("ragSend").disabled)runSkill(getSkill(selectedCode));
     },true);
     // 中文候选词上屏前，保留原指令范围，避免选字时误关列表。
     input.addEventListener("compositionstart",()=>{composing=true;});
@@ -1528,12 +1285,11 @@
       if(!composing&&panelOpen&&slash&&doc.activeElement===input&&
          (input.selectionStart<=slash.start||input.selectionEnd>slash.end))closePanel();
     });
-    readingPane().addEventListener("scroll",updateActiveResult,{passive:true});
   }
   function resetDemo(){
     try{root.localStorage.removeItem(storeKey());}catch{}
     installed=loadInstalled();
-    selectedCodes=[];
+    selectedCode="";
     simulatedFailures.clear();
     doc.getElementById("skSample").value="";
     hideToast();closePanel();clearRun();
