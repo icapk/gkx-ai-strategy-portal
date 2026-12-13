@@ -740,3 +740,74 @@
  .ai-rag-workspace .sk-process .rag-process-step .rag-process-state{font-size:12px}
 }
 .sk-slide li span{text-wrap:balance}
+
+/* 技能按返回内容展示，预览与下载跟随各自的文件。 */
+.sk-demo-note select {
+  width:auto;
+  field-sizing:content;
+  border:0;
+  padding:2px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  cursor:pointer;
+}
+.ai-rag-workspace .sk-grid-wrap { max-width:100%; overflow-x:auto; }
+.ai-rag-workspace .sk-grid-wrap td { overflow-wrap:anywhere; }
+.ai-rag-workspace .sk-grid-wrap th { white-space:nowrap; }
+.ai-rag-workspace .sk-sheet .sk-table:has(th:nth-child(8)) { min-width:1200px; }
+.ai-rag-workspace .sk-sheet .sk-table:has(th:nth-child(8)) :is(td:nth-child(1), td:nth-child(2), td:nth-child(5),td:nth-child(7)) { white-space:nowrap; }
+.ai-rag-workspace .sk-sheet .sk-table:has(th:nth-child(8)) :is(th,td):nth-child(3) { min-width:195px; }
+.ai-rag-workspace .sk-sheet .sk-table:has(th:nth-child(8)) :is(th,td):nth-child(8) { min-width:340px; }
+.ai-rag-workspace .sk-asset:not(:first-child) { margin-top:14px; }
+.ai-rag-workspace .sk-file-main span { color:#62728d; }
+.ai-rag-workspace .sk-file .sk-btn { flex:none; }
+.ai-rag-workspace .sk-image-preview {
+  display:block;
+  width:100%;
+  border:1px solid var(--rag-line);
+  border-radius:8px;
+  background:white;
+  cursor:zoom-in;
+  padding:6px;
+}
+.ai-rag-workspace .sk-image-preview img { display:block; margin:auto; max-height:305px; max-width:100%; }
+.ai-rag-workspace .sk-image-caption { display:flex; align-items:center; gap:10px; margin:10px 0; color:#63738f; font-size:13px; }
+.ai-rag-workspace .sk-image-caption span { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ai-rag-workspace .sk-result-link { display:flex; align-items:center; gap:12px; color:var(--rag-blue); text-decoration:none; padding:12px 8px; }
+.ai-rag-workspace .sk-result-link + .sk-result-link { border-top:1px solid var(--rag-line); }
+.ai-rag-workspace .sk-result-link strong { color:var(--rag-text); font-weight:550; }
+.ai-rag-workspace .sk-result-link small { display:block; color:var(--rag-muted); font-size:13px; }
+.ai-rag-workspace .sk-result-link:hover strong { color:var(--rag-blue); text-decoration:underline; }
+.ai-rag-workspace .sk-result-link span:last-child { display:flex; gap:4px; align-items:center; margin-left:auto; white-space:nowrap; font-size:13px; }
+.ai-rag-workspace .sk-warning { align-items:center; padding:15px 18px; gap:10px; line-height:1.7; font-size:14px; }
+.ai-rag-workspace .sk-warning[hidden] { display:none; }
+.ai-rag-workspace .sk-warning > svg { flex:none; align-self:flex-start; margin-top:3px; }
+.ai-rag-workspace .sk-warning div { margin-right:auto; }
+.ai-rag-workspace .sk-warning p { margin:0; }
+.ai-rag-workspace .sk-warning.is-notice { background:#f5f8fd; color:#3e5579; }
+.ai-rag-workspace .sk-warning.is-notice > svg { color:var(--rag-blue); }
+.ai-rag-workspace .sk-warning .sk-btn { flex:none; }
+.ai-rag-workspace .sk-file-error { color:#995506; }
+.sk-media-viewer {
+  width:min(1080px,92vw);
+  max-height:92vh;
+  margin:auto;
+  padding:0;
+  border:none;
+  border-radius:12px;
+  box-shadow:0 16px 60px #06122840;
+  background:#eef3fa;
+}
+.sk-media-viewer::backdrop { background:#0f172aa6; }
+.sk-media-viewer .sk-deck-viewer-bar { padding:12px 16px; background:#24344e; border:0; border-radius:0; }
+.sk-media-viewer .sk-deck-viewer-bar button { display:flex; margin-left:auto; align-items:center; gap:5px; color:white; font-size:13px; background:none; border:none; }
+.sk-media-stage { max-height:calc(92vh - 64px); overflow:auto; }
+.sk-media-stage img { display:block; width:100%; max-height:calc(92vh - 72px); object-fit:contain; background:white; }
+.sk-document { max-width:800px; background:white; margin:20px auto; color:#2a3952; padding:36px 60px; font-size:15px; line-height:1.85; }
+.sk-document h2 { margin:0; font-size:23px; }
+.sk-document h3 { margin:20px 0 8px; font-size:17px; }
+.sk-document p { margin:8px 0; }
+.sk-document ol { list-style:decimal; padding-inline-start:22px; }
+.sk-document li { margin-bottom:10px; }
+.sk-document .sk-refs { list-style:none; padding-left:0; }
