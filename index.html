@@ -3783,6 +3783,7 @@
               <span class="profile-menu-copy"><strong data-personal-account-name>quan.song@aminer.cn</strong><small data-personal-account-email>quan.song@aminer.cn</small></span>
             </div>
             <button class="profile-menu-item personal-center-entry" id="profileCenterOne" type="button" role="menuitem"><span>进入个人中心</span><svg class="personal-entry-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 18l6-6-6-6"></path></svg></button>
+            <a class="profile-menu-item personal-center-entry" id="profileOrgCertification" role="menuitem" href="https://edu.itic-sci.com/uc/portal/org/cert-apply?action=create" target="_blank" rel="noopener noreferrer"><span>认证机构</span><svg class="personal-entry-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 18l6-6-6-6"></path></svg></a>
             <div class="personal-account-actions" role="presentation"><button class="profile-menu-item personal-logout" id="profileCenterTwo" type="button" role="menuitem">退出登录</button></div>
           </div>
         </div>
@@ -9974,6 +9975,7 @@
         closeProfileMenu();
         openPersonalCenter();
       });
+      document.getElementById("profileOrgCertification").addEventListener("click", () => closeProfileMenu(true));
       profileCenterTwo.addEventListener("click", async () => {
         try {
           const service = window.PortalSearchRecommend;
@@ -10567,7 +10569,7 @@
       profileMenu.addEventListener("keydown", (event) => {
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
-        const items = [profileCenterOne, profileCenterTwo];
+        const items = [...profileMenu.querySelectorAll('[role="menuitem"]')];
         const currentIndex = items.indexOf(document.activeElement);
         const nextIndex = event.key === "Home"
           ? 0
