@@ -1,10 +1,10 @@
-/* AI 搜索结果页：选择技能。只展示本人已安装的技能，添加入口统一跳转至技能广场。
+/* AI 搜索结果页：选择技能。选择器只显示本人已安装的技能，添加入口在本页打开技能广场。
    只在 AI 搜索结果页提供，首页不提供。
    原型演示：技能清单和安装状态是示例数据，只保存在本机浏览器，不连接真实的 SkillHub。 */
 (function (root) {
   "use strict";
 
-  // 地址由 SkillHub 提供。仅使用独立技能广场入口，不在门户展示全量目录。
+  // 配置后内嵌 SkillHub 页面。未配置时仅在弹窗中演示搜索与安装。
   const SKILLHUB_MARKET_URL = "";
   const STORE_KEY = "portal.ai-search.skills.installed.preview.v3";
 
@@ -12,6 +12,7 @@
   const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const ICONS = {
+    plus: '<path d="M5 12h14M12 5v14"/>',
     spark: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
     doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h7"/>',
     ppt: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8.5 20h7"/><path d="M7 12l3-3 2.5 2.5L16 8l1.5 1.5"/>',
@@ -205,33 +206,33 @@
   const CATALOG = [
     {
       code: "SKILL202611270018", name: "文献综述", icon: "doc", tint: "blue", version: "V3", tags: ["文献", "写作"], category: "文献阅读",
-      description: "按主题梳理研究进展，附引用和参考文献", installed: true,
+      description: "按主题梳理论文与专利的研究进展，生成带引用和参考文献的综述。", installed: true,
       build: (s,c)=>[textPart(buildReview(s,c)),filePart("Word")]
     },
     {
       code: "SKILL202611280031", name: "汇报PPT", icon: "ppt", tint: "purple", version: "V1", tags: ["汇报", "PPT"], category: "写作汇报",
-      description: "将主要结论和引用做成可翻页的演示文稿", installed: true,
+      description: "将 AI 总结和引用资料整理成演示文稿，可在线预览和下载。", installed: true,
       build: ()=>[filePart("PPT")]
     },
     {
       code: "SKILL202611280047", name: "参考文献导出", icon: "list", tint: "teal", version: "V2", tags: ["引用", "导出"], category: "写作汇报",
-      description: "按 GB/T 7714 整理本轮引用的参考文献", installed: false,
+      description: "按 GB/T 7714 格式整理本轮引用资料，导出 Word 参考文献列表。", installed: false,
       build: s=>[textPart(buildReferences(s)),filePart("Word")]
     },
     {
       code: "SKILL202612010012", name: "论文精读", icon: "book", tint: "amber", version: "V1", tags: ["文献", "阅读"], category: "文献阅读",
-      description: "逐篇精读引用结果，输出阅读笔记", installed: false,
+      description: "逐篇梳理论文的研究问题、方法和主要结论，生成阅读笔记。", installed: false,
       check: sources=>!sources.some(s=>s.isPaper)?"unsuitable":"",
       build: s=>[textPart(buildReading(s)),filePart("Word")]
     },
     {
       code: "SKILL202612020005", name: "研究趋势分析", icon: "trend", tint: "rose", version: "V1", tags: ["趋势", "分析"], category: "数据处理",
-      description: "统计本轮引用的年份和类型分布，生成趋势图", installed: false,
+      description: "按年份和类型统计本轮资料，生成分布图和数据表。", installed: false,
       build: buildTrend
     },
     {
       code: "SKILL202611270062", name: "数据清洗助手", icon: "data", tint: "teal", version: "V2", tags: ["数据清洗", "Python"], category: "数据处理",
-      description: "整理资料明细，检查缺失字段并导出表格", installed: false,
+      description: "检查重复记录、缺失字段和日期格式，导出整理后的 Excel 表格。", installed: false,
       build: buildClean
     }
   ];
@@ -268,6 +269,8 @@
     }
     renderEntry();
     if(panelOpen)renderPanel(true);
+    market?.render();
+    return true;
   }
   function watchEntry(){
     let user=identity?.snapshot().userId;
@@ -275,6 +278,7 @@
       const current=identity.snapshot().userId;
       if(current===user)return;
       user=current;
+      resetMarket();
       closePanel();
       clearRun();
       hideToast();
@@ -293,16 +297,157 @@
     new ResizeObserver(fitPanel).observe(composer.parentElement);
     root.addEventListener("resize",fitPanel);
   }
-  function goToSkillHub(){
-    if(!loggedIn())return login();
-    if(!SKILLHUB_MARKET_URL){
-      const tip=panel.querySelector(".sk-tip");
-      tip.textContent="技能广场地址暂未配置";
+  // 未提供广场地址时展示可操作的 SkillHub 示例。只有“使用该技能”会带回选择。
+  let market = null;
+  const installs = new Map();
+
+  function resetMarket(){
+    for(const id of installs.values())root.clearTimeout(id);
+    installs.clear();
+    if(market)closeMarket("",false);
+  }
+
+  function closeMarket(code="",restore=true){
+    if(!market)return;
+    const {dialog,account,caret}=market;
+    market=null;
+    dialog.close();
+    dialog.remove();
+    if(!restore || account!==storeKey() || !loggedIn())return;
+    refreshInstalled();
+    if(code){
+      const reason=canUse(code);
+      if(!reason && getSkill(code)){
+        if(selectedCode!==code)changeSelection(code);
+        input.focus({preventScroll:true});
+        input.setSelectionRange(caret,caret);
+        return;
+      }
+      openPanel();
+      panel.querySelector(".sk-tip").textContent=reason||"技能暂不可用，请稍后再试";
       return;
     }
-    // 由统一用户中心复用登录态，无需将用户信息或搜索内容拼入地址。
-    root.open(SKILLHUB_MARKET_URL,"_blank","noopener,noreferrer");
+    openPanel();
   }
+
+  function installDemoSkill(code){
+    if(!market || !getSkill(code) || installed.has(code) || installs.has(code))return;
+    const account=market.account;
+    market.message("");
+    // 关闭弹窗不取消已经确认的安装。切换账号或重置演示时清除在途任务。
+    const id=root.setTimeout(()=>{
+      installs.delete(code);
+      if(account!==storeKey() || !loggedIn())return;
+      try{
+        const latest=loadInstalled();
+        if(!latest.has(code))root.localStorage.setItem(account,JSON.stringify([code,...latest]));
+        if(!refreshInstalled())market?.render();
+      }catch{
+        const message="安装失败，请重试";
+        if(market){market.message(message);market.render();}
+        else toast(message);
+      }
+    },600);
+    installs.set(code,id);
+    market.render();
+  }
+
+  function marketCard(skill){
+    const {code,name,description,tags,icon:mark,tint}=skill;
+    const added=installed.has(code);
+    const waiting=installs.has(code);
+    const blocked=added?canUse(code):"";
+    const status=added?`<span class="sk-market-added">${icon("check",14)}已安装</span>`:"";
+    let action;
+    if(added){
+      action=`<button type="button" class="sk-market-use" data-sk-use="${code}" ${blocked?`disabled title="${esc(blocked)}"`:""}>${blocked?"暂不可用":"使用该技能"}</button>`;
+    }else{
+      action=`<button type="button" class="sk-market-install" data-sk-install="${code}" ${waiting?'disabled aria-busy="true"':""}>${waiting?"安装中…":icon("plus",15)+"安装"}</button>`;
+    }
+    return `<article class="sk-market-card" data-market-code="${code}" aria-label="${esc(name)}">
+      <div class="sk-market-card-title">
+        <span class="sk-market-icon sk-tint-${tint}">${icon(mark,22)}</span>
+        <h3>${esc(name)}</h3>${status}
+      </div>
+      <p>${esc(description)}</p>
+      <div class="sk-market-foot">
+        <div class="sk-market-tags">${tags.map(tag=>`<span>${esc(tag)}</span>`).join("")}</div>${action}
+      </div>
+    </article>`;
+  }
+
+  function goToSkillHub(){
+    if(!loggedIn())return login();
+    if(market || running || pendingRun || offline)return;
+    const keyword=filter;
+    closePanel();
+    hideToast();
+    const dialog=doc.createElement("dialog");
+    dialog.id="skMarketplace";
+    dialog.setAttribute("aria-labelledby","skMarketplaceTitle");
+    const embedded=Boolean(SKILLHUB_MARKET_URL);
+    dialog.classList.toggle("is-embedded",embedded);
+    dialog.innerHTML=`<div class="sk-market-shell">
+      <div class="sk-market-head">
+        <h2 id="skMarketplaceTitle">技能广场</h2>
+        ${embedded?"":`<div class="sk-market-search">
+          ${icon("search",18)}
+          <input type="text" placeholder="搜索技能名称、介绍或标签" aria-label="搜索技能名称、介绍或标签" autocomplete="off" autofocus>
+          <button type="button" data-market-clear aria-label="清空搜索" hidden>${icon("close",16)}</button>
+        </div>`}
+        <button type="button" class="sk-market-close" data-market-close aria-label="关闭技能广场">${icon("close",21)}</button>
+      </div>
+      ${embedded?'<iframe title="SkillHub 技能广场"></iframe>':
+        '<div class="sk-market-message" role="status" hidden></div><div class="sk-market-scroll"><div class="sk-market-grid" aria-live="polite"></div></div>'}
+    </div>`;
+    market={dialog,account:storeKey(),caret:input.selectionStart,render:()=>{},message:()=>{}};
+    const search=dialog.querySelector("input");
+    const grid=dialog.querySelector(".sk-market-grid");
+    if(embedded){
+      // 地址由 SkillHub 提供。实际选用回调由双方联调后绑定，手动关闭始终刷新。
+      dialog.querySelector("iframe").src=SKILLHUB_MARKET_URL;
+    }else{
+      const clear=dialog.querySelector("[data-market-clear]");
+      const feedback=dialog.querySelector(".sk-market-message");
+      market.message=text=>{feedback.textContent=text;feedback.hidden=!text;};
+      let pendingFocus="";
+      market.render=()=>{
+        const active=doc.activeElement?.closest("[data-market-code]")?.dataset.marketCode;
+        if(active)pendingFocus=active;
+        else if(doc.activeElement!==doc.body)pendingFocus="";
+        const term=search.value.trim().toLowerCase();
+        clear.hidden=!search.value;
+        const available=CATALOG.filter(s=>[s.name,s.description,...s.tags].some(value=>value.toLowerCase().includes(term)));
+        grid.innerHTML=available.map(marketCard).join("")||
+          `<div class="sk-market-none">${icon("search",34)}<strong>未找到匹配的技能</strong><span>请尝试其他关键词</span></div>`;
+        if(pendingFocus)grid.querySelector(`[data-market-code="${pendingFocus}"] button:not(:disabled)`)?.focus({preventScroll:true});
+      };
+      search.value=keyword;
+      search.addEventListener("input",()=>{
+        market.message("");
+        market.render();
+        grid.parentElement.scrollTop=0;
+      });
+      market.render();
+    }
+    dialog.addEventListener("click",e=>{
+      e.stopPropagation();
+      const button=e.target.closest("button");
+      if(e.target===dialog || button?.hasAttribute("data-market-close"))return closeMarket();
+      if(!button || button.disabled)return;
+      if(button.hasAttribute("data-market-clear")){
+        search.value="";
+        search.focus();
+        search.dispatchEvent(new Event("input"));
+      }else if(button.dataset.skInstall)installDemoSkill(button.dataset.skInstall);
+      else if(button.dataset.skUse)closeMarket(button.dataset.skUse);
+    });
+    dialog.addEventListener("cancel",e=>{e.preventDefault();closeMarket();});
+    workspace.append(dialog);
+    dialog.showModal();
+    if(search && keyword)search.select();
+  }
+
 
   // ---------- 运行时的状态 ----------
   let rag = null;          // 页面里原来的 AI 搜索对象（已换成下面的包装）
@@ -351,7 +496,7 @@
     const core = rag;
     rag = Object.freeze(Object.assign({}, core, {
       submit(value, force=false) { return afterSubmit(value, core, force); },
-      cancel() { clearRun(); core.cancel(); renderEntry(); }
+      cancel() { if(market)closeMarket("",false); clearRun(); core.cancel(); renderEntry(); }
     }));
     root.__ragSearch = rag;
   }
@@ -496,14 +641,14 @@
       <div class="sk-slash-head">选择技能<span>↑↓ 切换　↵ 确认　Esc 退出</span></div>
       <div id="skList" class="sk-panel-body" role="listbox" aria-label="已安装的技能"></div>
       <div class="sk-tip" role="status"></div>
-      <div class="sk-panel-foot"><button class="sk-hub-link" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>去技能广场添加${icon("external",14)}</button></div>`;
+      <div class="sk-panel-foot"><button class="sk-hub-link" type="button" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>去技能广场添加${icon("chevron-right",15)}</button></div>`;
     composer.parentElement.append(panel);
     filterInput=panel.querySelector("input");
     filterInput.addEventListener("input",()=>{filter=filterInput.value;renderPanel(true);});
   }
-  function matchingSkills(term){
+  function matchingSkills(term,choices=Array.from(installed,getSkill)){
     const text=term.toLowerCase().replace(/\s/g,"");
-    return Array.from(installed,getSkill).filter(skill=>skill&&
+    return choices.filter(skill=>skill&&
       [skill.name,...skill.tags].some(v=>v.toLowerCase().replace(/\s/g,"").includes(text)));
   }
   function renderPanel(reset=false){
@@ -541,7 +686,7 @@
   }
 
   function openPanel(){
-    if(running||pendingRun||offline)return;
+    if(market||running||pendingRun||offline)return;
     if(!loggedIn())return login();
     refreshInstalled();
     hideToast();
@@ -585,7 +730,8 @@
     // 保留网址、日期、DOI 以及「论文/专利」等检索词中的分隔符。
     if(/[:/／\\]$|(?:https?:\/\/|www\.)\S*$|\b10\.\d{4,9}$/iu.test(prefix))return null;
     if(/\d$/u.test(prefix)&&(!match[1]||/^\d/u.test(match[1])))return null;
-    if(/[\p{L}\p{N}]$/u.test(prefix)&&match[1]&&!matchingSkills(match[1]).length)return null;
+    // 示例目录仅用于识别输入中的技能词，选择列表依然只展示本人已安装项。
+    if(/[\p{L}\p{N}]$/u.test(prefix)&&match[1]&&!matchingSkills(match[1],CATALOG).length)return null;
     const end=slash?.start===start&&input.value.endsWith(slash.tail)
       ?Math.max(caret,input.value.length-slash.tail.length):caret;
     return {start,end,tail:input.value.slice(end)};
@@ -1239,6 +1385,10 @@
         return;
       }
       const stop=()=>{e.preventDefault();e.stopImmediatePropagation();};
+      if(market){
+        if(e.key==="Escape"){stop();closeMarket();}
+        return;
+      }
       if(e.target===input&&e.key==="Enter"&&e.repeat)return stop();
       if(viewer){
         if(e.key==="Escape" || (deckState && ["ArrowLeft","ArrowRight"].includes(e.key))){
@@ -1290,6 +1440,7 @@
     try{root.localStorage.removeItem(storeKey());}catch{}
     installed=loadInstalled();
     selectedCode="";
+    resetMarket();
     simulatedFailures.clear();
     doc.getElementById("skSample").value="";
     hideToast();closePanel();clearRun();
