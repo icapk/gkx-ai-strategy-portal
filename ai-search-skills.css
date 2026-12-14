@@ -286,12 +286,6 @@
 .ai-rag-workspace .sk-note dd { margin: 0; font-size: 13px; line-height: 22px; }
 
 /* 单次调用只显示一行状态，结束后在原位置显示结果或提示。 */
-.ai-rag-workspace .rag-answer-followups button:disabled {
-  color:var(--rag-muted);
-  opacity:.65;
-  cursor:default;
-  background:transparent;
-}
 .ai-rag-workspace .sk-running {
   display:flex;
   align-items:center;

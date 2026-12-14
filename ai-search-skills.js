@@ -485,7 +485,6 @@
     watchEntry();
     hookRag();
     bindEvents();
-    new MutationObserver(updateAction).observe(doc.getElementById("ragAnswerFollowups"),{childList:true});
     renderEntry();
 
     // 检索开始、结束时更新输入框的提示文字
@@ -605,11 +604,10 @@
     const label=running?"执行中":waiting?"检索中":selected?(fresh?"搜索并执行":"执行")+selected.name:"发送问题";
     input.placeholder=!ready?(offline?"输入想要检索的问题":"输入想要检索的问题，或输入 / 选择技能"):
       selected?`直接使用本轮 ${snap.sources.length} 条资料和 AI 总结，或输入新问题重新搜索`:
-      offline?"继续提问":"继续提问，或输入 / 选择技能";
+      offline?"输入问题":"输入问题，或输入 / 选择技能";
     submit.setAttribute("aria-label",label);
     submit.title=label;
     submit.disabled=Boolean(running||waiting||slash||(!fresh&&!(selected&&ready)));
-    workspace.querySelectorAll("[data-rag-question]").forEach(b=>b.disabled=running||waiting);
     const trigger=bar.querySelector(".sk-trigger");
     trigger.title=offline?"技能服务暂不可用":"选择技能";
     trigger.disabled=offline||running||waiting;

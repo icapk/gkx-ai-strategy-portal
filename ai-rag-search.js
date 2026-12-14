@@ -54,12 +54,6 @@
     { group: "interpretation", title: "解读分析", description: "解读分析中，正在梳理检索到的论文主题、方法与结论线索", progress: "AI解读 · 解读分析中…" },
     { group: "interpretation", title: "提取核心要点", description: "正在提取核心要点，按接口归纳并形成整体汇总", progress: "AI解读 · 正在提取核心要点…" }
   ];
-  const RESEARCH_FOLLOWUPS = [
-    ["聚焦药物靶点发现", "AI在药物靶点发现中有哪些研究与专利线索？"],
-    ["聚焦多模态材料分析", "AI在多模态材料分析中有哪些应用？"],
-    ["聚焦科研证据检索", "科研智能体如何组织文献证据？"]
-  ];
-
   function processMarkup() {
     return [["semantic", "语义检索"], ["interpretation", "AI解读"]].map(([key, title], groupIndex) => `
       <li class="rag-process-group" data-process-group="${key}" data-state="waiting" hidden>
@@ -88,18 +82,6 @@
               <ol class="rag-process-tree" id="ragStatusSteps" aria-label="检索与解读过程">${processMarkup()}</ol>
             </details>
             <div class="rag-answer-content" id="ragAnswerContent" aria-live="polite"></div>
-            <div class="rag-answer-actions" id="ragAnswerActions" hidden>
-              <div class="rag-answer-note-line">
-                <p id="ragAnswerNote" hidden></p>
-                <button class="rag-copy-button" type="button" data-rag-copy aria-label="复制回答" title="复制回答">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>
-                  </svg>
-                </button>
-                <span id="ragCopyStatus" role="status"></span>
-              </div>
-              <div class="rag-answer-followups" id="ragAnswerFollowups" role="group" aria-label="建议追问" hidden></div>
-            </div>
           </section>
           <div class="rag-composer-area">
             <form class="rag-composer" id="ragComposer">
@@ -133,7 +115,7 @@
     const sourcePages = new Map();
     const citationNumbers = new Map();
     let followupView = false;
-    let highlighted = "", expandedSources = new Set(), copyText = "";
+    let highlighted = "", expandedSources = new Set();
     const timers = new Set();
 
     function delay(fn, ms) {
@@ -330,21 +312,8 @@
       }).join("") : `<div class="rag-empty"><p>${status === "loading" ? "检索完成后显示引用来源" : sources.length ? "暂无该类型的引用" : "暂无引用资料"}</p></div>`;
     }
     function renderIdle() {
-      get("ragAnswerContent").innerHTML = '<div class="rag-empty"><h2>你想了解哪个研究问题？</h2><p>从精选论文与专利中查找资料，聚合分析后形成带引用的解读。</p><div class="rag-followups"><button type="button" data-rag-question="人工智能在科研中的应用有哪些？">人工智能在科研中的应用</button><button type="button" data-rag-question="AI在药物靶点发现中有哪些研究与专利线索？">药物靶点发现的研究线索</button></div></div>';
-      get("ragAnswerActions").hidden = true;
-      copyText = "";
+      get("ragAnswerContent").innerHTML = '<div class="rag-empty"><h2>AI 搜索</h2><p>输入问题，查看检索结果和引用资料。</p></div>';
       get("ragStatus").hidden = true; renderSources();
-    }
-    function showAnswerActions(note = "", questions = []) {
-      const noteElement = get("ragAnswerNote");
-      const followups = get("ragAnswerFollowups");
-      noteElement.textContent = note;
-      noteElement.hidden = !note;
-      followups.innerHTML = questions.map(([label, query]) => `<button type="button" data-rag-question="${esc(query)}">${esc(label)}</button>`).join("");
-      followups.hidden = !questions.length;
-      get("ragCopyStatus").textContent = "";
-      get("ragAnswerActions").hidden = false;
-      copyText = [get("ragAnswerContent").innerText, note].filter(Boolean).join("\n\n");
     }
     function renderAnswer() {
       const answer = get("ragAnswerContent");
@@ -352,20 +321,17 @@
         const scoped = orderedSources(sourceType);
         const label = TAB_LABEL[sourceType] || sourceType;
         answer.innerHTML = `<p class="rag-intro">以下是 ${scoped.length} 条${esc(label)}资料的摘要。</p><h2>一、${esc(label)}要点</h2><ol class="rag-conclusions">${scoped.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source))}${citations([source.id])}</li>`).join("")}</ol>`;
-        showAnswerActions("选择「全部」可返回综合结论。", RESEARCH_FOLLOWUPS.slice(0, 2));
         return;
       }
       if (!sources.length) {
         answer.innerHTML = `<div class="rag-empty"><h2>暂未找到可用于解读的相关资料</h2><p>本次精选资料中没有与“${esc(query)}”匹配的内容，暂不生成结论。可以调整研究问题后重新检索。</p></div>`;
-        get("ragAnswerFollowups").replaceChildren();
-        get("ragAnswerActions").hidden = true; copyText = ""; return;
+        return;
       }
       const presentIds = new Set(sources.map(source => source.id));
       const matchedGroups = groups.filter(topic => presentIds.has(topic.paper) || presentIds.has(topic.patent));
       if (!matchedGroups.length) {
         const listHtml = sources.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source) || `${TAB_LABEL[source.type] || source.type}信息，来源：${source.source || "接口返回"}`)}${citations([source.id])}</li>`).join("");
         answer.innerHTML = `<p class="rag-intro">围绕你的问题，以下是基于已检索资料的要点。</p><h2>一、要点</h2><ol class="rag-conclusions">${listHtml}</ol>`;
-        showAnswerActions(`本次共 ${sources.length} 条结果，解读依据为摘要。`);
         return;
       }
       const people = sources.filter(source => source.type === "人才");
@@ -401,9 +367,6 @@
       answer.innerHTML = `<h2 class="sk-overview"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M10 2Q11 10 19 11Q11 12 10 21Q9 12 1 11Q9 10 10 2M19 0Q19.5 4 23 5Q19.5 6 19 10Q18 6 14 5Q18 4 19 0M19 15Q19.5 18 23 19Q19.5 19.5 19 23Q18 19.5 15 19Q18 18 19 15"/></svg>AI 总结<span>基于 ${esc(evidence)}</span></h2>
         <ol class="rag-conclusions">${overviewItems}</ol>${graphBlock}
         <h2>${heading}</h2>${table}${relations ? `<h2>进一步分析</h2>${relations}` : ""}${otherResources}`;
-      const note = answerLimit(hasPatent);
-
-      showAnswerActions(note, RESEARCH_FOLLOWUPS);
     }
     function classifyFollowup(value) {
       if (/第[一二三四五六七八九十\d]+[篇项个位]|刚(?:才|刚)|上面|上述|作者(?:是)?谁|谁(?:是)?作者/u.test(value)) return "reference";
@@ -416,11 +379,9 @@
       get("ragUserMessage").hidden = false;
       get("ragStatus").hidden = true;
       renderSources();
-      const chips = [["练仿真", "有哪些可用的仿真资源？"], ["搜论文", "人工智能在科研中的应用有哪些论文？"], ["找专家", "人工智能领域有哪些专家？"], ["看战略", "人工智能相关的战略报告有哪些？"]];
       const answer = get("ragAnswerContent");
       answer.setAttribute("aria-busy", "false");
-      answer.innerHTML = `<div class="rag-empty rag-oos"><h2>这个问题超出了当前 AI 搜索的范围</h2><p>当前仅支持以下四类内容，请就这些范围提问：</p><div class="rag-followups">${chips.map(([label, sample]) => `<button type="button" data-rag-prefill="${esc(sample)}">${esc(label)}</button>`).join("")}</div><p class="rag-oos-note">本次未调用检索接口与解读模型。</p></div>`;
-      get("ragAnswerActions").hidden = true; copyText = "";
+      answer.innerHTML = '<div class="rag-empty rag-oos"><h2>这个问题超出了当前 AI 搜索的范围</h2><p>当前支持检索仿真资源、论文、专家和战略报告。</p></div>';
     }
     function renderReference(value) {
       const match = value.match(/第([一二三四五六七八九十\d]+)[篇项个位]/u);
@@ -440,9 +401,8 @@
         answer.innerHTML = `<p class="rag-intro">上一轮结果中没有第 ${index} 条，请从已展示的引用中选择。</p>`;
       } else {
         const author = PAPER_INTERFACES.has(sourceInterface(item)) ? names(item.authors) : names(item.applicant);
-        answer.innerHTML = `<p class="rag-intro">追问：基于上一轮检索结果，未重新检索。</p><h2>第 ${index} 条引用</h2><p class="rag-source-summary"><strong>${esc(item.title)}</strong></p><p>${author ? "作者/申请人：" + esc(author) + "。" : ""}来源：${esc(item.source || item.type)}。${esc(sourceText(item))}${citations([item.id])}</p>`;
+        answer.innerHTML = `<p class="rag-intro">基于上一轮检索结果，未重新检索。</p><h2>第 ${index} 条引用</h2><p class="rag-source-summary"><strong>${esc(item.title)}</strong></p><p>${author ? "作者/申请人：" + esc(author) + "。" : ""}来源：${esc(item.source || item.type)}。${esc(sourceText(item))}${citations([item.id])}</p>`;
       }
-      showAnswerActions();
     }
     function applyFilter(value) {
       const year = value.match(/(20\d{2})\s*年/u)?.[1];
@@ -459,7 +419,6 @@
       const answer = get("ragAnswerContent");
       answer.setAttribute("aria-busy", "false");
       answer.innerHTML = `<p class="rag-intro">已在上一轮结果中筛选：${esc(labels.join("、"))}，命中 ${filtered.length} 条，未重新检索。</p>${filtered.length ? `<h2>筛选结果</h2><ol class="rag-conclusions">${filtered.map(source => `<li><strong>${esc(source.title)}：</strong>${esc(sourceText(source))}${citations([source.id])}</li>`).join("")}</ol>` : `<p>上一轮结果中没有符合条件的条目，可以调整筛选条件或重新检索。</p>`}`;
-      showAnswerActions();
     }
     function submit(rawQuery,force=false) {
       const raw = String(rawQuery || "").trim();
@@ -491,7 +450,6 @@
       setProcess(0);
       get("ragAnswerContent").setAttribute("aria-busy", "true");
       get("ragAnswerContent").innerHTML = '<div class="rag-loading" role="status"><p>正在整理与你的问题相关的资料</p><div class="rag-skeleton"></div><div class="rag-skeleton"></div><div class="rag-skeleton"></div></div>';
-      get("ragAnswerActions").hidden = true; get("ragCopyStatus").textContent = "";
       renderSources();
       delay(() => { if (stillLoading()) setProcess(1); }, 900);
       if (!batches.length) {
@@ -539,7 +497,7 @@
     get("ragSourceTabs").addEventListener("scroll", updateSourceArrows, { passive: true });
     if (root.ResizeObserver) new root.ResizeObserver(updateSourceArrows).observe(get("ragSourceTabsRow"));
     else root.addEventListener("resize", updateSourceArrows);
-    panel.addEventListener("click", async event => {
+    panel.addEventListener("click", event => {
       const cite = event.target.closest("[data-rag-cite]");
       if (cite) {
         const source = sources.find(item => item.id === cite.dataset.ragCite); if (!source) return;
@@ -596,26 +554,14 @@
         if (expandedSources.has(id)) expandedSources.delete(id); else expandedSources.add(id);
         const open = expandedSources.has(id); sourceButton.setAttribute("aria-expanded", String(open)); get("rag-source-detail-" + id).hidden = !open; return;
       }
-      const prefill = event.target.closest("[data-rag-prefill]");
-      if (prefill) {
-        const input = get("ragQueryInput");
-        input.value = prefill.dataset.ragPrefill; input.dispatchEvent(new Event("input"));
-        input.focus();
-        return;
-      }
-      const followup = event.target.closest("[data-rag-question]");
-      if (followup) { bridge.onSubmit(followup.dataset.ragQuestion); return; }
-      if (event.target.closest("[data-rag-copy]")) {
-        try { await root.navigator.clipboard.writeText(copyText); get("ragCopyStatus").textContent = "已复制回答"; }
-        catch (_) { get("ragCopyStatus").textContent = "浏览器未允许复制，可选中回答内容复制。"; }
-      }
     });
     renderIdle();
 
-    // 引用编号以检索时的排序为准。筛选追问改变本轮范围，翻页和查阅分类不改变。
+    // 仅提供给技能生成的报告，搜索页面不附加摘要说明。
     function answerLimit(hasPatent) {
       return hasPatent ? "结论基于资料摘要，专利方案的实际效果仍需验证。" : "结论基于本轮资料摘要。";
     }
+    // 引用编号按检索顺序保留。手动筛选改变本轮范围，翻页和查看分类不改变。
     function snapshot() {
       return { query, status, sourceType, followupView,
         sources: orderedSources("全部").map(source => {

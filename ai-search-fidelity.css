@@ -61,13 +61,6 @@ body:has(#searchResultsPage.is-ai:not([hidden])) { min-width: 0; }
 .portal-ai-answer-content table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; line-height: 22px; }
 .portal-ai-answer-content th, .portal-ai-answer-content td { border: 1px solid #e5e6eb; padding: 10px 12px; text-align: left; vertical-align: top; }
 .portal-ai-answer-content th { background: #f7f8fa; font-weight: 500; }
-.portal-ai-answer-content .portal-ai-reading-note { color: #86909c; font-size: 12px; line-height: 20px; }
-.portal-ai-answer-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: #86909c; font-size: 12px; }
-.portal-ai-answer-actions .arco-btn { padding: 0 8px; color: #4e5969; background: transparent; }
-.portal-ai-answer-actions .arco-btn:hover { background: #f2f3f5; }
-.portal-ai-followups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.portal-ai-followups .arco-btn { height: auto; min-height: 28px; border: 1px solid #e5e6eb; border-radius: 4px; padding: 4px 8px; color: #4e5969; background: #fff; font-size: 12px; white-space: normal; }
-.portal-ai-followups .arco-btn:hover { border-color: #bedaff; color: #165dff; background: #e8f3ff; }
 .portal-ai-answer-skeleton, .portal-ai-citation-skeleton { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; color: #86909c; font-size: 13px; line-height: 22px; }
 .portal-ai-answer-skeleton p, .portal-ai-citation-skeleton p { margin: 0; }
 .portal-ai-answer-skeleton i, .portal-ai-citation-skeleton i { position: relative; display: block; height: 12px; overflow: hidden; border-radius: 4px; background: #f2f3f5; }

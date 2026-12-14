@@ -9,7 +9,6 @@ import Pagination from '@arco-design/web-react/es/Pagination';
 import Drawer from '@arco-design/web-react/es/Drawer';
 import IconLoading from '@arco-design/web-react/icon/react-icon/IconLoading';
 import IconCheck from '@arco-design/web-react/icon/react-icon/IconCheck';
-import IconCopy from '@arco-design/web-react/icon/react-icon/IconCopy';
 import '@arco-design/web-react/es/Collapse/style/css.js';
 import '@arco-design/web-react/es/Drawer/style/css.js';
 import demoSources from './ai-demo-sources.json';
@@ -37,9 +36,8 @@ const topicFor = source => {
 function sections() {
   return topics.map(topic => ({ ...topic, sources: state.sources.filter(source => topicFor(source) === topic.key) })).filter(topic => topic.sources.length);
 }
-const questions = ['AI在药物靶点发现中有哪些研究？', 'AI在多模态材料分析中有哪些应用？', '科研智能体如何组织文献证据？'];
 const initialState = () => ({ query: '', draft: '', catalog: [], understanding: null, candidates: [], sources: [], step: -1, phase: 'idle', ready: false, chunks: 0,
-  open: false, manualOpen: false, sourcePage: 1, expanded: new Set(), focused: '', copied: false,
+  open: false, manualOpen: false, sourcePage: 1, expanded: new Set(), focused: '',
   error: '', awaiting: false, running: false, startedAt: 0, elapsed: 0, mobileSourcesOpen: false,
   layout: 'settled', sourcesVisible: false, failedStep: null, emptyAfter: null });
 let state = initialState();
@@ -159,27 +157,14 @@ function Answer() {
     <section className="portal-ai-answer-block" key="intro"><p>围绕你的问题，当前资料可归纳为{groups.map(group => `“${group.name}”`).join('、')}等线索。下面结合论文研究，整理它们关注的问题和相互关系。</p></section>
     {state.chunks >= 2 && <section className="portal-ai-answer-block" key="conclusions"><h2>一、结论概览</h2><ol>{groups.map(group => <li key={group.key}><strong>{group.name}：</strong>{group.conclusion && group.sources.every(source => source.id.startsWith('ai-demo-')) ? group.conclusion : group.sources[0].summary || '暂无摘要，需打开来源核对。'}<Citations sources={group.sources} /></li>)}</ol></section>}
     {state.chunks >= 3 && <section className="portal-ai-answer-block" key="comparison"><h2>二、论文的主要线索</h2><div className="portal-ai-table-wrap"><table><thead><tr><th>研究方向</th><th>论文研究</th></tr></thead><tbody>{groups.map(group => <tr key={group.key}><th scope="row">{group.name}</th><td>{group.paper && group.sources.every(source => source.id.startsWith('ai-demo-')) ? group.paper : group.sources[0].summary || '暂无摘要，需打开来源核对。'}<Citations sources={group.sources} /></td></tr>)}</tbody></table></div></section>}
-    {state.chunks >= 4 && <section className="portal-ai-answer-block" key="next"><h2>三、如何结合这些资料继续研究</h2>{groups.map(group => <p key={group.key}><strong>{group.name}。</strong>可进入原始来源继续核对研究方法、数据条件和适用范围。<Citations sources={group.sources} /></p>)}<p className="portal-ai-reading-note">本次引用 {state.sources.length} 篇论文，解读依据为摘要，不代表已阅读全文；研究结论及验证情况需回到来源核对。</p></section>}
+    {state.chunks >= 4 && <section className="portal-ai-answer-block" key="next"><h2>三、如何结合这些资料继续研究</h2>{groups.map(group => <p key={group.key}><strong>{group.name}。</strong>可进入原始来源继续核对研究方法、数据条件和适用范围。<Citations sources={group.sources} /></p>)}</section>}
   </div>;
-}
-async function copyAnswer() {
-  const content = document.getElementById('portalAiAnswerContent')?.innerText || '';
-  const version = generation;
-  try { await navigator.clipboard.writeText(content); if (version !== generation) return; state.copied = true; render(); later(1400, () => { state.copied = false; render(); }); }
-  catch { state.error = '暂时无法复制，请选择回答文字进行复制。'; render(); }
 }
 function Conversation() {
   return <>
     <div className="portal-ai-user-message" role="group" aria-label="用户消息"><p id="portalAiQuestion">{state.query}</p></div>
     <Process />
     <Answer />
-    {state.phase === 'done' && state.sources.length > 0 && <div className="portal-ai-answer-actions portal-ai-answer-block">
-      <Button type="text" size="small" icon={<IconCopy />} onClick={copyAnswer}>{state.copied ? '已复制' : '复制回答'}</Button>
-      <span role="status">{state.copied ? '回答已复制到剪贴板' : ''}</span>
-    </div>}
-    {state.phase === 'done' && <div className="portal-ai-followups portal-ai-answer-block" aria-label="继续研究">
-      {['聚焦药物靶点发现', '聚焦多模态材料分析', '聚焦科研证据检索'].map((label, index) => <Button key={label} type="secondary" size="small" onClick={() => submit(questions[index])}>{label}</Button>)}
-    </div>}
   </>;
 }
 function SourceCard({ source }) {

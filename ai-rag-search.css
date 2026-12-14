@@ -246,78 +246,6 @@
   color: #1745bd;
 }
 
-.ai-rag-workspace .rag-answer-actions {
-  padding: 0 var(--rag-content-inset) 16px;
-}
-
-.ai-rag-workspace .rag-answer-note-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-
-.ai-rag-workspace .rag-answer-note-line p {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  color: var(--rag-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.ai-rag-workspace .rag-copy-button {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--rag-secondary);
-}
-
-.ai-rag-workspace .rag-copy-button svg { width: 16px; height: 16px; }
-
-.ai-rag-workspace #ragCopyStatus {
-  color: var(--rag-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.ai-rag-workspace #ragCopyStatus:empty { position: absolute; }
-
-.ai-rag-workspace .rag-answer-followups {
-  margin-top: 8px;
-  border-top: 1px solid var(--rag-line);
-}
-
-.ai-rag-workspace .rag-answer-followups button {
-  display: flex;
-  width: 100%;
-  min-height: 38px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 4px;
-  border: 0;
-  background: transparent;
-  color: var(--rag-secondary);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: start;
-}
-
-.ai-rag-workspace .rag-answer-followups button + button { border-top: 1px solid #f2f3f5; }
-
-.ai-rag-workspace :is(.rag-copy-button, .rag-answer-followups button):hover {
-  background: #f7f8fa;
-  color: var(--rag-blue);
-}
-
 .ai-rag-workspace .rag-composer-area {
   flex: 0 0 auto;
   padding: 8px var(--rag-content-inset) 6px;
@@ -628,8 +556,7 @@
 .ai-rag-workspace .rag-status summary:hover { background: #f2f3f5; }
 .ai-rag-workspace .rag-status summary:focus-visible { outline-offset: -2px; }
 
-.ai-rag-workspace .rag-status summary::after,
-.ai-rag-workspace .rag-answer-followups button::after {
+.ai-rag-workspace .rag-status summary::after {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
@@ -814,32 +741,6 @@
   line-height: 1.8;
 }
 
-.ai-rag-workspace .rag-followups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-.ai-rag-workspace .rag-followups button {
-  min-height: 32px;
-  padding: 5px 11px;
-  border: 1px solid #dfe7f6;
-  border-radius: 7px;
-  background: #f7faff;
-  color: #5678b7;
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: left;
-}
-
-.ai-rag-workspace .rag-followups button:hover {
-  border-color: #bdcff6;
-  background: #edf4ff;
-  color: #2c59b5;
-}
-
 @media (721px <= width < 1280px) {
   .ai-rag-workspace .rag-body {
     grid-template-columns: minmax(0, 1fr) 290px;
@@ -929,6 +830,4 @@
 
 /* 2026-12-08 追问与范围外兜底 */
 .ai-rag-workspace .rag-oos h2 { margin-bottom: 6px; }
-.ai-rag-workspace .rag-oos .rag-followups { margin-top: 14px; }
-.ai-rag-workspace .rag-oos-note { margin-top: 12px; font-size: 12px; color: #8a93a6; }
 .ai-rag-workspace .rag-intro { margin: 0 0 12px; font-size: 13px; color: #6b7488; }
