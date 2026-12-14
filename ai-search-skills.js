@@ -35,7 +35,6 @@
 
   const fileStem = q => (q || "研究资料").replace(/[\\/:*?"<>|？\n]/gu,"").trim().slice(0,46) || "研究资料";
   const authorText = s => (s.isPatent ? s.applicant : s.authors).join("、");
-  const cite = s => `<button class="rag-citation" type="button" data-rag-cite="${esc(s.id)}" aria-label="查看引用${s.number} ${esc(s.title)}">${s.number}</button>`;
   const reference = s => [authorText(s),`${s.title}[${s.isPatent?"P":s.isPaper?"J":s.type==="报告"?"R":"EB/OL"}]`,s.journal,s.date].filter(Boolean).join(". ")+".";
   function groupThemes(sources, topics) {
     const groups = [];
@@ -62,16 +61,11 @@
     return groups;
   }
   function buildReview(sources,context){
-    const themes=context.themes;
-    const refs=themes.map(t=>{
-      const body=t.extra ? t.items.map((s,i)=>`<p>${esc(t.evidence[i])}${cite(s)}</p>`).join("")
-        : esc(t.text)+t.items.map(cite).join("")+(t.note?`<p>${esc(t.note)}</p>`:"");
-      return `<li><strong>${esc(t.title)}</strong>　${body}</li>`;
-    }).join("");
-    return `<h3 data-sk-heading>${esc(fileStem(context.query))} · 文献综述</h3>
-      <p>本综述依据 ${esc(context.scope)}，围绕${themes.map(t=>esc(t.title)).join("、")}梳理相关研究。</p>
-      <ol class="sk-points">${refs}</ol>
-      <h3>参考文献</h3><ol class="sk-refs">${sources.map(s=>`<li>${cite(s)} ${esc(reference(s))}</li>`).join("")}</ol>`;
+    const points=context.themes.map(t=>{
+      const line=t.extra?t.evidence.join(" "):t.text;
+      return `**${t.title}**　${line} ${t.items.map(i=>`[${i.number}]`).join(" ")}`;
+    });
+    return [`本轮${context.scope}涉及以下研究方向。`,...points].join("\n\n");
   }
   function deckSlides(sources, context) {
     const {themes,query,scope}=context;
@@ -81,7 +75,7 @@
     };
     const refs=items=>items.map(s=>"["+s.number+"]").join(" ");
     const slides=[{kind:"cover",title:"研究进展汇报",points:[compact(query,58),scope]}];
-    // 每页最多三条双行要点，较短的末行可以一并排下。预览与下载使用同一组页。
+    // 每页最多三条双行要点，较短的末行可以一并排下。仅在生成下载文件时排版。
     function pages(title,points) {
       const batches=[];
       for(let i=0;i<points.length;) {
@@ -107,37 +101,25 @@
     return slides;
   }
 
-  // 一页幻灯片。尺寸跟着所在容器的宽度缩放，缩略图和大图共用这一段
-  function slideHtml(slide, index) {
-    const kicker = slide.kind === "cover" ? "深圳国际科技信息中心" : slide.kind === "end" ? "" : String(index + 1).padStart(2, "0");
-    return `<div class="sk-slide is-${slide.kind}"><span class="sk-slide-kicker">${kicker}</span><h5>${esc(slide.title)}</h5><ul>${slide.points.map((point, order) => `<li><i>${order + 1}</i><span>${esc(point)}</span></li>`).join("")}</ul></div>`;
-  }
-
   function buildReferences(sources) {
-    return `<p>按 GB/T 7714 整理本轮 ${sources.length} 条引用，复制后可以直接贴进稿件。</p>
-      <ol class="sk-refs">${sources.map(source => `<li>[${source.number}] ${esc(reference(source))}</li>`).join("")}</ol>`;
+    return sources.map(s=>`[${s.number}] ${reference(s)}`).join("\n\n");
   }
 
   function buildReading(sources) {
-    const papers = sources.filter(source => source.isPaper).slice(0, 3);
-    return papers.map((paper, index) => {
-      const clauses = String(paper.abstract || "").split(/[，,]/u).map(part => part.replace(/。$/u, "")).filter(Boolean);
-      // 摘要只有两段时，第二段算主要做法，结论写成提示，不替原文编结论
-      const method = clauses.length > 2 ? clauses.slice(1, -1).join("，") : clauses[1] || "见原文";
-      const conclusion = clauses.length > 2 ? clauses[clauses.length - 1] : "摘要里没有单独给出结论，建议阅读全文核对";
-      return `<article class="sk-note"><h4>${index + 1}. ${esc(paper.title)}${cite(paper)}</h4><dl>
-        <dt>研究问题</dt><dd>${esc(clauses[0] || "见原文")}</dd>
-        <dt>主要做法</dt><dd>${esc(method)}</dd>
-        <dt>结论</dt><dd>${esc(conclusion)}</dd>
-        <dt>可追读</dt><dd>${esc(paper.journal)}，${esc(paper.date)}；作者 ${esc(authorText(paper))}</dd></dl></article>`;
-    }).join("");
+    return sources.filter(source=>source.isPaper).slice(0,3).map(paper=>{
+      const author=authorText(paper);
+      const clauses=String(paper.abstract||"").split(/[，,]/u).map(t=>t.trim().replace(/。$/u,"")).filter(Boolean);
+      const method=clauses.length>2?clauses.slice(1,-1).join("，"):clauses[1]||"摘要未说明";
+      const finding=clauses.length>2?clauses.at(-1):"摘要未单独说明结论";
+      return [`**${paper.title}** [${paper.number}]`,`研究问题　${clauses[0]||"摘要未说明"}`,`主要做法　${method}`,`结论　${finding}`,[author,paper.journal,paper.date].filter(Boolean).join(" · ")].join("\n\n");
+    }).join("\n\n");
   }
 
   // 以下为原型中的 Agent 返回示例。展示层只读取内容块，不按技能名判断结果。
-  const textPart = html => ({type:"text",html});
+  const textPart = text => ({type:"text",text});
   const tablePart = (headers,rows) => ({type:"table",headers,rows});
   const filePart = (format, options={}) => ({type:"file",format,...options});
-  const imagePart = () => ({type:"image",format:"PNG",title:"本轮资料的年份分布"});
+  const imagePart = () => ({type:"image",title:"本轮资料的年份分布"});
   const sourceTable = sources => tablePart(["编号","资料名称","类型","日期"],
     sources.map(s=>[s.number,s.title,s.type,s.date]));
 
@@ -152,7 +134,7 @@
     const peakYears=[...years].filter(([,n])=>n===peak).map(([y])=>y+" 年").sort();
     const summary=years.size>1 ? `其中 ${peakYears.join("、")} 的资料最多（${peak} 条）。` : "";
     return [
-      textPart(`<p>本轮共 ${sources.length} 条资料。${summary}以下统计仅反映本轮检索结果。</p>`),
+      textPart(`本轮共 ${sources.length} 条资料。${summary}以下统计仅反映本轮检索结果。`),
       imagePart(),
       tablePart(["资料类型","条数"],[...types])
     ];
@@ -162,7 +144,7 @@
     const missingYear = sources.filter(s=>!/^\d{4}$/u.test(s.year||s.date.slice(0,4))).length;
     const missingAuthor = sources.filter(s=>!authorText(s)).length;
     return [
-      textPart(`<p>已检查本轮 ${sources.length} 条资料，检查结果如下。</p>`),
+      textPart(`已检查本轮 ${sources.length} 条资料。`),
       tablePart(["检查项","结果","处理"],[
         ["重复记录","0 条","无需处理"],
         ["缺少发表或公开年份",missingYear+" 条",missingYear?"标记为待补充":"无需处理"],
@@ -175,12 +157,9 @@
 
   function buildLinks(sources,context) {
     return context.themes.slice(0,3).map(t=>{
-      const link=new URL(root.location.href);
-      link.search="";
-      link.hash="";
-      link.searchParams.set("query",t.title);
-      link.searchParams.set("mode","关键词");
-      return {type:"link",name:t.title,url:link.href,description:"在门户中查看该主题的相关资料"};
+      const path=root.location.protocol==="file:"?"https://icapk.github.io/gkx-ai-strategy-portal/index.html":root.location.origin+root.location.pathname;
+      const url=`${path}?query=${encodeURIComponent(t.title)}&mode=${encodeURIComponent("关键词")}`;
+      return {type:"link",url:decodeURI(url)};
     });
   }
   // 只改变下一次演示的返回类型，选择与发送仍走同一条路径。
@@ -192,8 +171,7 @@
     link:["链接", buildLinks],
     unsuitable:["无法处理本轮资料"],
     failed:["执行失败"],
-    storage:["文件保存失败", ()=>[filePart("PPT",{saveError:true})]],
-    preview:["文件无法预览", ()=>[filePart("PPT",{noPreview:true})]]
+    storage:["文件保存失败", ()=>[filePart("PPT",{saveError:true})]]
   };
 
   function fallbackText(kind,name) {
@@ -207,11 +185,11 @@
     {
       code: "SKILL202611270018", name: "文献综述", icon: "doc", tint: "blue", version: "V3", tags: ["文献", "写作"], category: "文献阅读",
       description: "按主题梳理论文与专利的研究进展，生成带引用和参考文献的综述。", installed: true,
-      build: (s,c)=>[textPart(buildReview(s,c)),filePart("Word")]
+      build: (s,c)=>[textPart(buildReview(s,c)),filePart("Word",{includeSources:true})]
     },
     {
       code: "SKILL202611280031", name: "汇报PPT", icon: "ppt", tint: "purple", version: "V1", tags: ["汇报", "PPT"], category: "写作汇报",
-      description: "将 AI 总结和引用资料整理成演示文稿，可在线预览和下载。", installed: true,
+      description: "将 AI 总结和引用资料整理成可下载的 PPT 演示文稿。", installed: true,
       build: ()=>[filePart("PPT")]
     },
     {
@@ -227,7 +205,7 @@
     },
     {
       code: "SKILL202612020005", name: "研究趋势分析", icon: "trend", tint: "rose", version: "V1", tags: ["趋势", "分析"], category: "数据处理",
-      description: "按年份和类型统计本轮资料，生成分布图和数据表。", installed: false,
+      description: "统计本轮资料的年份和类型，输出图片和表格。", installed: false,
       build: buildTrend
     },
     {
@@ -764,9 +742,6 @@
     else filterInput.focus({preventScroll:true});
   }
 
-  const decks = new WeakMap();   // PPT 产物和它的页面数据
-  let viewer = null, deckState = null;   // 翻页预览的浮层
-
   const simulatedFailures=new Set();
   let pendingRun=false, running=false, results=null;
   const readingPane=()=>workspace.querySelector(".rag-answer-scroll");
@@ -778,7 +753,7 @@
     results?.remove();
     results=null;
     turnTag.hidden=true;
-    closeDeck();
+
   }
 
   // 原型仅在本标签页为当前轮保存示例文件。正式环境由门户保存文件并校验访问权限。
@@ -830,31 +805,6 @@
     link.click();
     link.remove();
   }
-  function openMedia(card){
-    const file=readFile(card);
-    if(!file)return;
-    closeDeck();
-    viewer=doc.createElement("dialog");
-    viewer.className="sk-media-viewer";
-    viewer.setAttribute("aria-label",file.name+" 预览");
-    viewer.innerHTML=`<div class="sk-deck-viewer-bar"><strong>${esc(file.name)}</strong><button class="sk-btn" type="button" data-sk-deck-close>${icon("close",14)}关闭</button></div><div class="sk-media-stage"></div>`;
-    const stage=viewer.querySelector(".sk-media-stage");
-    if(card.dataset.skAsset==="PNG"){
-      const img=doc.createElement("img");
-      img.alt=file.name;
-      img.src=file.url;
-      stage.append(img);
-    }else{
-      const paper=doc.createElement("article");
-      paper.className="sk-document";
-      paper.innerHTML=files.get(card).preview;
-      paper.querySelectorAll("[data-rag-cite]").forEach(b=>b.replaceWith("["+b.textContent+"]"));
-      stage.append(paper);
-    }
-    doc.body.append(viewer);
-    viewer.showModal();
-  }
-
   function recordCall(skill,state){
     // 只保留演示联调所需的技能标识和结果，不在页面展示调用日志。
     try{
@@ -863,45 +813,6 @@
       logs.push({code:skill.code,version:skill.version,state,at:Date.now()});
       root.sessionStorage.setItem(key,JSON.stringify(logs));
     }catch{}
-  }
-
-  function openDeck(output, index) {
-    if(!readFile(output))return;
-    const deck = decks.get(output);
-    if (!deck) return;
-    viewer?.remove();
-    deckState = { deck, index: 0 };
-    viewer = doc.createElement("div");
-    viewer.className = "sk-deck-viewer";
-    viewer.setAttribute("role", "dialog");
-    viewer.setAttribute("aria-label", "PPT 预览");
-    viewer.innerHTML = `
-      <div class="sk-deck-viewer-bar"><strong>${esc(deck.file)}</strong><span data-sk-deck-page></span><button class="sk-btn" type="button" data-sk-deck-close>${icon("close", 14)}关闭</button></div>
-      <div class="sk-deck-stage"><button class="sk-deck-nav" type="button" data-sk-deck-prev aria-label="上一页">${icon("chevron-left", 18)}</button><div class="sk-deck-full"></div><button class="sk-deck-nav" type="button" data-sk-deck-next aria-label="下一页">${icon("chevron-right", 18)}</button></div>
-      <div class="sk-deck-strip">${deck.slides.map((slide, order) => `<button class="sk-deck-thumb${order === index ? " is-current" : ""}" type="button" data-sk-deck-go="${order}" title="第 ${order + 1} 页：${esc(slide.title)}">${slideHtml(slide, order)}</button>`).join("")}</div>`;
-    doc.body.append(viewer);
-    showDeckPage(index);
-  }
-
-  function showDeckPage(index) {
-    if (!deckState) return;
-    const { deck } = deckState;
-    const last = deck.slides.length - 1;
-    const page = Math.max(0, Math.min(last, index));
-    deckState.index = page;
-    viewer.querySelector(".sk-deck-full").innerHTML = slideHtml(deck.slides[page], page);
-    viewer.querySelector("[data-sk-deck-page]").textContent = `第 ${page + 1} / ${deck.slides.length} 页`;
-    const thumbs = [...viewer.querySelectorAll(".sk-deck-strip .sk-deck-thumb")];
-    thumbs.forEach((thumb, order) => thumb.classList.toggle("is-current", order === page));
-    thumbs[page]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-    viewer.querySelector("[data-sk-deck-prev]").disabled = page === 0;
-    viewer.querySelector("[data-sk-deck-next]").disabled = page === last;
-  }
-
-  function closeDeck() {
-    viewer?.remove();
-    viewer = null;
-    deckState = null;
   }
 
   // 一次发送只加载一个技能。结果跟在 AI 总结下方，不在不同技能之间传递产物。
@@ -947,7 +858,7 @@
         const previous=results.querySelectorAll(`.sk-output[data-output="${skill.code}"]`);
         for(const old of previous){
           if(state==="storage" && old.querySelector("[data-sk-asset]")){
-            old.querySelector(".sk-output-title span").textContent="上次保存的结果";
+            old.setAttribute("aria-label",skill.name+"上次保存的结果");
             continue;
           }
           releaseFiles(old);
@@ -992,68 +903,102 @@
       }
     },1350);
   }
-  function tableHtml({headers,rows}) {
-    const line=(cells,tag)=>"<tr>"+cells.map(c=>`<${tag}>${esc(c)}</${tag}>`).join("")+"</tr>";
-    return `<div class="sk-grid-wrap"><table class="sk-table"><thead>${line(headers,"th")}</thead><tbody>${rows.map(row=>line(row,"td")).join("")}</tbody></table></div>`;
+  // 所有技能共用正文渲染，保留有效引用。表格和普通文本共用 Markdown 解析器。
+  function safeUrl(raw) {
+    try {
+      const url=new URL(raw);
+      return ["https:","http:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
+    } catch {return "";}
   }
-  function linkHtml(part){
-    try{
-      const url=new URL(part.url);
-      const localDemo=url.protocol==="file:" && root.location.protocol==="file:" && url.pathname===root.location.pathname;
-      if(!["http:","https:"].includes(url.protocol) && !localDemo)return "";
-      return `<a class="sk-result-link" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">
-        ${icon("external",18)}<span><strong>${esc(part.name||url.href)}</strong><small>${esc(part.description||url.hostname)}</small></span>
-        <span>打开链接 ${icon("chevron-right",14)}</span></a>`;
-    }catch{return "";}
+  function address(raw) {
+    const href=safeUrl(raw);
+    if(!href)return null;
+    const a=doc.createElement("a");
+    a.className="sk-result-link";
+    a.href=href;
+    a.target="_blank";
+    a.rel="noopener noreferrer";
+    a.textContent=raw;
+    return a;
   }
+  function placeholder(label){
+    const node=doc.createElement("span");
+    node.className="sk-image-placeholder";
+    node.setAttribute("role","img");
+    node.setAttribute("aria-label",label||"图片");
+    node.textContent=label?`[图片] ${label}`:"[图片]";
+    return node;
+  }
+  function markdownTable({headers,rows}) {
+    const row=cells=>"| "+cells.map(v=>String(v??"").replace(/\r?\n/g," ").replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/</g,"&lt;")).join(" | ")+" |";
+    return [row(headers),row(headers.map(()=>"---")),...rows.map(row)].join("\n");
+  }
+  function renderMarkdown(markdown,sources) {
+    const renderer=new root.marked.Renderer();
+    // 不发起远程图片请求，保留返回内容中的图片位置。
+    renderer.image=({text})=>placeholder(text).outerHTML;
+    renderer.html=({text})=>esc(text);
+    const markup=root.marked.parse(markdown,{gfm:true,breaks:true,renderer});
+    const fragment=root.DOMPurify.sanitize(markup,{
+      RETURN_DOM_FRAGMENT:true,
+      ALLOWED_TAGS:["p","br","hr","strong","em","del","ul","ol","li","code","pre","h1","h2","h3","h4","h5","h6","blockquote","table","thead","tbody","tr","th","td","a","span"],
+      ALLOWED_ATTR:["href","start","class","role","aria-label"],
+      ALLOW_DATA_ATTR:false
+    });
+    fragment.querySelectorAll("a").forEach(a=>{
+      const link=address(a.getAttribute("href"));
+      a.replaceWith(link||doc.createTextNode(a.textContent));
+    });
+    fragment.querySelectorAll("table").forEach(table=>{
+      const wrap=doc.createElement("div");
+      wrap.className="sk-grid-wrap";
+      table.replaceWith(wrap);
+      wrap.append(table);
+    });
+    const byNumber=new Map(sources.map(s=>[String(s.number),s]));
+    const walker=doc.createTreeWalker(fragment,NodeFilter.SHOW_TEXT);
+    const nodes=[];
+    while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const node of nodes){
+      if(node.parentElement?.closest("a,code,pre,.sk-image-placeholder"))continue;
+      const parts=node.data.split(/(\[\d+\])/gu);
+      if(parts.length<2)continue;
+      node.replaceWith(...parts.map(part=>{
+        const source=/^\[\d+\]$/u.test(part)&&byNumber.get(part.slice(1,-1));
+        if(!source)return part;
+        const ref=doc.createElement("button");
+        ref.type="button";
+        ref.className="rag-citation";
+        ref.dataset.ragCite=source.id;
+        ref.textContent=source.number;
+        ref.setAttribute("aria-label",`查看引用${source.number} ${source.title}`);
+        return ref;
+      }));
+    }
+    return fragment;
+  }
+
   function sheetData(sources) {
     return tablePart(["引用编号","类型","题名","作者或申请人","年份","来源","发表或公开日期","摘要"],
       sources.map(s=>[s.number,s.type,s.title,authorText(s),Number(s.year||s.date.slice(0,4))||"",s.journal,s.date,s.abstract]));
   }
-  async function renderAsset(part,skill,sources,context,output,token) {
+  async function renderFile(part,skill,sources,context,output,token) {
+    if(part.saveError)throw new Error("storage");
     const {format}=part;
-    const card=doc.createElement("div");
-    card.dataset.skAsset=format;
-    card.className="sk-asset";
     const name=part.name||({
       PPT:`${fileStem(context.query)}_研究进展汇报.pptx`,
       Word:`${fileStem(context.query)}_${skill.name}.docx`,
-      Excel:"检索结果_清洗后.xlsx", PNG:`${fileStem(context.query)}_年份分布.png`
+      Excel:"检索结果_清洗后.xlsx"
     })[format];
     if(format==="PPT")context.slides=deckSlides(sources,context);
-    if(part.saveError)throw new Error("storage");
-    const fileTitle=part.title||skill.name;
-    const blob=makeSkillFile(format,fileTitle,sources,context,output);
+    const blob=makeSkillFile(format,part.title||skill.name,sources,context,output,part.includeSources);
     if(!blob?.size)throw new Error("empty");
-    const url=await persistFile(card,blob,name,token);
-    if(!url)return;
-    const size=(blob.size/1024).toFixed(1)+" KB";
-    const download=`<button class="sk-btn sk-btn-primary" type="button" data-sk-download>${icon("download",14)}下载</button>`;
-    if(format==="PNG"){
-      card.innerHTML=`<button type="button" class="sk-image-preview" data-sk-media aria-label="放大查看图片"><img src="${url}" alt="${esc(part.title)}"></button>
-        <div class="sk-image-caption"><span>${esc(name)} · ${size}</span><button type="button" class="sk-btn" data-sk-media>放大查看</button>${download}</div>`;
-      return card;
-    }
-    const [badge,tint,info,action]={
-      PPT:["PPT","",(context.slides?.length||0)+" 页","data-sk-deck-open='0'"],
-      Excel:["XLSX","is-sheet","2 张表","data-sk-preview"],
-      Word:["DOCX","is-doc","Word 文档","data-sk-media"]
-    }[format];
-    const meta=part.noPreview?"暂时无法预览，请下载查看":info;
-    card.innerHTML=`<div class="sk-file"><span class="sk-file-badge ${tint}">${badge}</span>
-      <div class="sk-file-main"><strong title="${esc(name)}">${esc(name)}</strong><span>已保存 · ${size} · ${meta}</span></div>
-      ${part.noPreview?"":`<button type="button" class="sk-btn" ${action}>预览</button>`}${download}</div>`;
-    if(part.noPreview)return card;
-    if(format==="PPT"){
-      decks.set(card,{file:name,slides:context.slides});
-    }else if(format==="Excel"){
-      const quality=output.querySelector(".sk-grid-wrap");
-      card.insertAdjacentHTML("beforeend",`<div class="sk-sheet" hidden><h3>本轮资料</h3>${tableHtml(sheetData(sources))}<h3>质量检查</h3>${quality?.outerHTML||""}</div>`);
-    }else{
-      const content=documentContent(output);
-      files.get(card).preview=`<h2>${esc(fileTitle)}</h2><p>${esc(context.query)}</p>${content.innerHTML}`;
-    }
-    return card;
+    const row=doc.createElement("div");
+    row.dataset.skAsset=format;
+    row.className="sk-asset";
+    if(!await persistFile(row,blob,name,token))return null;
+    row.innerHTML=`<span>${esc(name)}</span><button type="button" class="sk-btn" aria-label="下载 ${esc(name)}" data-sk-download>${icon("download",14)}下载</button>`;
+    return row;
   }
 
   async function renderOutput(skill,sources,themes,query,token) {
@@ -1064,91 +1009,45 @@
     const parts=skill.build(sources,context);
     const output=doc.createElement("section");
     output.className="sk-output";
-    output.setAttribute("aria-label",`${skill.name}生成结果`);
-    output.innerHTML=`<header class="sk-output-head">
-      <span class="sk-output-icon sk-tint-${skill.tint}">${icon(skill.icon,20)}</span>
-      <div class="sk-output-title"><strong>${esc(skill.name)}</strong><span>基于本轮 ${sources.length} 条资料和 AI 总结</span></div>
-      <div class="sk-output-actions"></div></header><div class="sk-output-body"></div>`;
-    const body=output.querySelector(".sk-output-body");
-    const types=new Set();
-    const append=(html,label)=>{
-      if(!html)return;
-      body.insertAdjacentHTML("beforeend",html);
-      types.add(label);
-    };
-    for(const part of parts){
-      if(part.type==="text" && part.html?.trim())append(part.html,"文本");
-      else if(part.type==="table" && part.headers?.length && part.rows?.length)append(tableHtml(part),"表格");
-      else if(part.type==="link"){
-        const link=linkHtml(part);
-        if(link)append(link,"链接");
-        else if(part.name?.trim())append(`<p>${esc(part.name)}</p>`,"文本");
-      }
-      else if(part.type==="file"||part.type==="image"){
-        let asset;
-        try{asset=await renderAsset(part,skill,sources,context,output,token);}
+    output.setAttribute("aria-label",`${skill.name}结果`);
+    const body=doc.createElement("div");
+    body.className="sk-output-body";
+    output.append(body);
+    let delivered=false;
+    for(const part of parts) {
+      let node=null;
+      if(part.type==="file"){
+        try {node=await renderFile(part,skill,sources,context,output,token);}
         catch{
           body.insertAdjacentHTML("beforeend",'<p class="sk-file-error">文件未能保存，请重新发送。</p>');
           continue;
         }
         if(token!==runToken){releaseFiles(output);return null;}
-        if(asset){body.append(asset);types.add(part.format);}
-      }else if(part.text?.trim())append(`<p>${esc(part.text)}</p>`,"文本");
+      }else if(part.type==="image"){
+        node=placeholder(part.title);
+      }else if(part.type==="link"){
+        node=address(part.url);
+        if(!node&&part.url)node=doc.createTextNode(part.url);
+      }else{
+        const value=part.type==="table" && part.headers?.length && part.rows?.length ? markdownTable(part) : part.text;
+        if(value?.trim())node=renderMarkdown(value,sources);
+      }
+      if(node?.textContent.trim()){body.append(node);delivered=true;}
     }
-    if(!types.size)throw new Error(body.querySelector(".sk-file-error")?"storage":"empty");
-    if(types.has("文本")||types.has("表格")){
-      const copy=types.has("文本")?"复制":"复制表格";
-      output.querySelector(".sk-output-actions").insertAdjacentHTML("afterbegin",
-        `<button class="sk-btn" type="button" data-sk-copy>${icon("copy",14)}${copy}</button>`);
-    }
-    output.dataset.kind=[...types].join("、");
+    if(!delivered)throw new Error(body.querySelector(".sk-file-error")?"storage":"empty");
     return output;
   }
+
 
   function documentContent(output){
     const content=output.querySelector(".sk-output-body").cloneNode(true);
     content.querySelectorAll(".sk-asset,.sk-file-error").forEach(e=>e.remove());
-    content.querySelector("[data-sk-heading]")?.remove();
     return content;
   }
 
   // 单文件原型离线导出。所有格式只使用当前产物和这一轮的资料。
-  function makeSkillFile(format, fileTitle, sources, context, output) {
+  function makeSkillFile(format, fileTitle, sources, context, output, includeSources=false) {
     const body = output.querySelector(".sk-output-body");
-    const yearOf = s => /^\d{4}$/.test(s.year) ? String(s.year) : String(s.date || "").slice(0, 4);
-    if (format === "PNG") {
-      const counts = new Map();
-      sources.map(yearOf).filter(y => /^\d{4}$/.test(y)).forEach(y => counts.set(y, (counts.get(y) || 0) + 1));
-      const rows = [...counts].sort(), max = Math.max(1, ...counts.values());
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1440, 200 + rows.length * 115);
-      canvas.height = 840;
-      const g = canvas.getContext("2d"), width = canvas.width - 200;
-      const label = (s, x, y, size, color, align = "left") => {
-        g.fillStyle = color;
-        g.font = `500 ${size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-        g.textAlign = align;
-        g.fillText(s, x, y, width);
-      };
-      g.fillStyle = "#fff";
-      g.fillRect(0, 0, canvas.width, canvas.height);
-      label("本轮资料的年份分布", 100, 96, 46, "#142e52");
-      label(`${context.query}   ·   共 ${sources.length} 条资料`, 100, 155, 28, "#4f6582");
-      g.fillStyle = "#e1e8ef";
-      for (let i = 0; i < 5; i++) g.fillRect(100, 650 - i * 100, width, 2);
-      if (!rows.length) label("没有可统计的年份", 100, 450, 30, "#4f6582");
-      rows.forEach(([year, count], i) => {
-        const step = width / rows.length, x = 100 + (i + .5) * step;
-        const height = 400 * count / max, w = Math.min(145, step * .55);
-        g.fillStyle = "#2565dc";
-        g.fillRect(x - w / 2, 650 - height, w, height);
-        label(count + " 条", x, 630 - height, 27, "#154798", "center");
-        label(year, x, 700, 26, "#334965", "center");
-      });
-      label("按发表或公开年份统计，仅反映本轮检索结果。", 100, 792, 23, "#62748f");
-      return new Blob([Uint8Array.from(atob(canvas.toDataURL().split(",")[1]), c => c.charCodeAt(0))], { type: "image/png" });
-    }
-
     // Office Open XML 文件由各 XML 部件、它们的关联关系和内容类型组成。
     const files = {}, parts = [];
     const xml = v => String(v ?? "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1182,6 +1081,10 @@
         else paragraphs.push(paragraph(text));
       });
       if (paragraphs.length === 2) paragraphs.push(paragraph(copy.textContent.trim()));
+      if(includeSources) {
+        paragraphs.push(paragraph("参考文献",27,"154FAC",true));
+        for(const source of sources)paragraphs.push(paragraph(`[${source.number}] ${reference(source)}`));
+      }
       add("word/document.xml", extension + ".main", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1250" w:right="1350" w:bottom="1250" w:left="1350" w:header="700" w:footer="700" w:gutter="0"/></w:sectPr></w:body></w:document>`);
     } else if (format === "Excel") {
       extension = "spreadsheetml.sheet";
@@ -1275,20 +1178,6 @@
     return new Blob([...chunks, new Uint8Array(directory), new Uint8Array(end)], { type: mime + extension });
   }
 
-  function copyOutput(button) {
-    const body = button.closest(".sk-output").querySelector(".sk-output-body");
-    const fail = () => toast("浏览器未允许复制，可以选中内容后手动复制");
-    if (!root.navigator.clipboard || !root.navigator.clipboard.writeText) return fail();
-    const copy=body.cloneNode(true);
-    copy.querySelectorAll(".sk-asset,.sk-result-link,.sk-file-error").forEach(e=>e.remove());
-    copy.querySelectorAll("[data-rag-cite]").forEach(c=>c.replaceWith("["+c.textContent+"]"));
-    copy.style.cssText="position:fixed;left:-200vw;width:720px;";
-    doc.body.append(copy);
-    const text=copy.innerText;
-    copy.remove();
-    root.navigator.clipboard.writeText(text).then(() => toast("已复制"), fail);
-  }
-
   // ---------- 用户消息旁的技能标记、原型说明 ----------
   function buildTurnTag() {
     turnTag = doc.createElement("span");
@@ -1305,7 +1194,7 @@
     note.innerHTML=`<label title="模拟下次执行时的返回内容"><select id="skSample" aria-label="切换示例数据，模拟下一次技能返回">
       <option value="">示例数据</option>
       <optgroup label="模拟返回内容">${options(["text","table","image","file","link"])}</optgroup>
-      <optgroup label="模拟执行提示">${options(["unsuitable","failed","storage","preview"])}</optgroup>
+      <optgroup label="模拟执行提示">${options(["unsuitable","failed","storage"])}</optgroup>
       </select></label><button type="button" title="恢复默认技能和示例问题">${icon("retry",13)}重置演示</button>`;
     doc.querySelector("#searchResultsPage .portal-search-header").append(note);
     note.querySelector("select").addEventListener("change",event=>{
@@ -1357,25 +1246,7 @@
       if(find(".sk-hub-link"))return goToSkillHub();
       if(find(".sk-demo-note button"))return resetDemo();
       if(panelOpen&&!panel.contains(e.target)&&!(slash && e.target===input))closePanel();
-      const opener=find("[data-sk-deck-open]");
-      if(opener)return openDeck(find(".sk-asset"),Number(opener.dataset.skDeckOpen));
-      if(find("[data-sk-media]"))return openMedia(find(".sk-asset"));
-      if(viewer){
-        if(e.target===viewer||find("[data-sk-deck-close]"))return closeDeck();
-        if(find("[data-sk-deck-go]"))return showDeckPage(Number(find("[data-sk-deck-go]").dataset.skDeckGo));
-        if(find("[data-sk-deck-prev]"))return showDeckPage(deckState.index-1);
-        if(find("[data-sk-deck-next]"))return showDeckPage(deckState.index+1);
-        return;
-      }
-      if(find("[data-sk-copy]"))return copyOutput(find("[data-sk-copy]"));
       if(find("[data-sk-download]"))return saveFile(find(".sk-asset"));
-      if(find("[data-sk-preview]")){
-        if(!readFile(find(".sk-asset")))return;
-        const detail=find(".sk-asset").querySelector(".sk-sheet");
-        detail.hidden=!detail.hidden;
-        find("[data-sk-preview]").textContent=detail.hidden?"预览":"收起";
-        return;
-      }
     });
     doc.addEventListener("keydown",e=>{
       if(e.isComposing||e.keyCode===229||(composing&&e.target===input)){
@@ -1388,13 +1259,6 @@
         return;
       }
       if(e.target===input&&e.key==="Enter"&&e.repeat)return stop();
-      if(viewer){
-        if(e.key==="Escape" || (deckState && ["ArrowLeft","ArrowRight"].includes(e.key))){
-          stop();
-          return e.key==="Escape"?closeDeck():showDeckPage(deckState.index+(e.key==="ArrowRight"?1:-1));
-        }
-        return;
-      }
       if(e.key==="Escape" && panelOpen){stop();return closePanel(true);}
       if(panelOpen&&(e.target===filterInput||slash&&e.target===input)){
         if(["ArrowDown","ArrowUp"].includes(e.key)){
