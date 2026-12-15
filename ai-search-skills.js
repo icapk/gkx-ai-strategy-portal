@@ -119,7 +119,50 @@
   const textPart = text => ({type:"text",text});
   const tablePart = (headers,rows) => ({type:"table",headers,rows});
   const filePart = (format, options={}) => ({type:"file",format,...options});
-  const imagePart = () => ({type:"image",title:"本轮资料的年份分布"});
+  // 演示数据层模拟技能按本轮资料生成 PNG。正文渲染只接收图片，不解析图表数据。
+  function imagePart(sources){
+    const counts=new Map();
+    for(const source of sources){
+      const year=String(source.year||source.date.slice(0,4));
+      if(/^\d{4}$/.test(year))counts.set(year,(counts.get(year)||0)+1);
+    }
+    if(!counts.size)return textPart("本轮资料没有可统计的年份。");
+    const rows=[...counts].sort();
+    const canvas=doc.createElement("canvas");
+    canvas.width=1500;canvas.height=660;
+    const g=canvas.getContext("2d");
+    const text=(value,x,y,size,weight,color,align="left")=>{
+      g.font=`${weight} ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      g.fillStyle=color;g.textAlign=align;g.fillText(value,x,y);
+    };
+    const ink="#1b2e4b",grey="#5f718a";
+    g.fillStyle="#f6f9fe";g.fillRect(0,0,canvas.width,canvas.height);
+    text("本轮资料的年份分布",68,86,39,600,ink);
+    text("按发表或公开年份统计",69,137,27,400,grey);
+    const total=rows.reduce((n,[,count])=>n+count,0);
+    text(`共 ${total} 条资料`,1426,85,28,500,grey,"right");
+    const peak=Math.max(...counts.values()),tick=Math.max(1,Math.ceil(peak/4));
+    const height=318,base=554,ceil=tick*Math.ceil(peak/tick);
+    const barStep=1270/rows.length,barWidth=Math.min(145,barStep*.46);
+    for(let n=0;n<=ceil;n+=tick){
+      const y=base-height*n/ceil;
+      text(String(n),93,y+9,25,400,grey,"right");
+      g.fillStyle=n?"#dbe5f2":"#bccce2";
+      g.fillRect(120,y,1305,2);
+    }
+    const blue=g.createLinearGradient(0,218,0,base);
+    blue.addColorStop(0,"#215ee3");blue.addColorStop(1,"#679afa");
+    rows.forEach(([year,count],i)=>{
+      const x=140+barStep*(i+.5),h=height*count/ceil;
+      g.fillStyle=blue;g.beginPath();
+      g.roundRect(x-barWidth/2,base-h,barWidth,h,[10,10,0,0]);g.fill();
+      text(String(count),x,base-h-17,30,600,ink,"center");
+      text(year+" 年",x,base+53,27,400,grey,"center");
+    });
+    return {type:"image",title:"本轮资料的年份分布",src:canvas.toDataURL("image/png")};
+  }
+
+
   const sourceTable = sources => tablePart(["编号","资料名称","类型","日期"],
     sources.map(s=>[s.number,s.title,s.type,s.date]));
 
@@ -132,10 +175,12 @@
     }
     const peak=Math.max(0,...years.values());
     const peakYears=[...years].filter(([,n])=>n===peak).map(([y])=>y+" 年").sort();
-    const summary=years.size>1 ? `其中 ${peakYears.join("、")} 的资料最多（${peak} 条）。` : "";
+    const summary=years.size<2 ? "" : peakYears.length===years.size
+      ? `各年份均有 ${peak} 条资料。`
+      : `其中${peakYears.join("、")}的资料最多（${peak} 条）。`;
     return [
       textPart(`本轮共 ${sources.length} 条资料。${summary}以下统计仅反映本轮检索结果。`),
-      imagePart(),
+      imagePart(sources),
       tablePart(["资料类型","条数"],[...types])
     ];
   }
@@ -166,7 +211,7 @@
   const examples = {
     text:["文本", (s,c)=>[textPart(buildReview(s,c))]],
     table:["表格", s=>[sourceTable(s)]],
-    image:["图片", ()=>[imagePart()]],
+    image:["图片", s=>[imagePart(s)]],
     file:["文件（PPT）", ()=>[filePart("PPT")]],
     link:["链接", buildLinks],
     unsuitable:["无法处理本轮资料"],
@@ -746,6 +791,7 @@
   let pendingRun=false, running=false, results=null;
   const readingPane=()=>workspace.querySelector(".rag-answer-scroll");
   function clearRun(){
+    doc.getElementById("skImagePreview")?.close();
     ++runToken;
     clearTimers();
     running=pendingRun=false;
@@ -921,22 +967,85 @@
     a.textContent=raw;
     return a;
   }
-  function placeholder(label){
-    const node=doc.createElement("span");
-    node.className="sk-image-placeholder";
-    node.setAttribute("role","img");
-    node.setAttribute("aria-label",label||"图片");
-    node.textContent=label?`[图片] ${label}`:"[图片]";
-    return node;
+  // Markdown 图片和图片附件共用同一处预览。只在校验来源后创建 img。
+  function imageSource(part){
+    const raw=part.src||part.url||part.data||"";
+    if(typeof raw!=="string"||!raw.trim())return "";
+    const value=raw.trim();
+    if(/^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(value))return value;
+    if(part.data===raw&&/^[A-Za-z0-9+/=\s]+$/.test(value)){
+      const type=part.mimeType||part.mime||"image/png";
+      if(/^image\/(?:png|jpe?g|gif|webp|avif)$/i.test(type))return `data:${type};base64,${value}`;
+    }
+    try{
+      const url=new URL(value,root.location.href);
+      if(url.protocol==="blob:" && url.origin===root.location.origin)return url.href;
+      return safeUrl(url.href);
+    }catch{return "";}
   }
+
+  function responseImage(part){
+    const label=part.title||part.alt||"图片";
+    const src=imageSource(part);
+    const holder=doc.createElement("span");
+    holder.className="sk-inline-image";
+    const failed=()=>{
+      holder.classList.add("is-error");
+      holder.textContent="图片加载失败，请重新发送。";
+    };
+    if(!src){failed();return holder;}
+    const trigger=doc.createElement("button");
+    trigger.type="button";
+    trigger.setAttribute("aria-label","放大查看"+label);
+    trigger.setAttribute("aria-haspopup","dialog");
+    trigger.title="点击放大";
+    const image=doc.createElement("img");
+    image.alt=label;
+    image.referrerPolicy="no-referrer";
+    image.addEventListener("error",failed,{once:true});
+    trigger.append(image);
+    holder.append(trigger);
+    trigger.addEventListener("click",()=>openImage(image));
+    if(part.caption){
+      const note=doc.createElement("span");
+      note.textContent=part.caption;
+      holder.append(note);
+    }
+    image.src=src;
+    return holder;
+  }
+
+  function openImage(image){
+    if(!image.naturalWidth||doc.getElementById("skImagePreview"))return;
+    const dialog=doc.createElement("dialog");
+    dialog.id="skImagePreview";
+    dialog.setAttribute("aria-label",image.alt+" 大图");
+    const close=doc.createElement("button");
+    close.type="button";
+    close.setAttribute("aria-label","关闭图片预览");
+    close.innerHTML=icon("close",21);
+    close.addEventListener("click",()=>dialog.close());
+    const enlarged=image.cloneNode();
+    enlarged.addEventListener("error",()=>{dialog.close();toast("图片加载失败，请重新发送。");});
+    dialog.append(enlarged,close);
+    dialog.addEventListener("click",e=>{if(e.target===dialog||e.target===enlarged)dialog.close();});
+    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    doc.body.append(dialog);
+    dialog.showModal();
+  }
+
+
   function markdownTable({headers,rows}) {
     const row=cells=>"| "+cells.map(v=>String(v??"").replace(/\r?\n/g," ").replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/</g,"&lt;")).join(" | ")+" |";
     return [row(headers),row(headers.map(()=>"---")),...rows.map(row)].join("\n");
   }
   function renderMarkdown(markdown,sources) {
     const renderer=new root.marked.Renderer();
-    // 不发起远程图片请求，保留返回内容中的图片位置。
-    renderer.image=({text})=>placeholder(text).outerHTML;
+    const images=[];
+    renderer.image=({href,text,title})=>{
+      const index=images.push({url:href,alt:text,caption:title})-1;
+      return `<span class="sk-md-image">${index}</span>`;
+    };
     renderer.html=({text})=>esc(text);
     const markup=root.marked.parse(markdown,{gfm:true,breaks:true,renderer});
     const fragment=root.DOMPurify.sanitize(markup,{
@@ -946,8 +1055,12 @@
       ALLOW_DATA_ATTR:false
     });
     fragment.querySelectorAll("a").forEach(a=>{
+      if(a.querySelector(".sk-md-image")){a.replaceWith(...a.childNodes);return;}
       const link=address(a.getAttribute("href"));
       a.replaceWith(link||doc.createTextNode(a.textContent));
+    });
+    fragment.querySelectorAll(".sk-md-image").forEach(marker=>{
+      marker.replaceWith(responseImage(images[Number(marker.textContent)]));
     });
     fragment.querySelectorAll("table").forEach(table=>{
       const wrap=doc.createElement("div");
@@ -960,7 +1073,7 @@
     const nodes=[];
     while(walker.nextNode())nodes.push(walker.currentNode);
     for(const node of nodes){
-      if(node.parentElement?.closest("a,code,pre,.sk-image-placeholder"))continue;
+      if(node.parentElement?.closest("a,code,pre,.sk-inline-image"))continue;
       const parts=node.data.split(/(\[\d+\])/gu);
       if(parts.length<2)continue;
       node.replaceWith(...parts.map(part=>{
@@ -1024,7 +1137,7 @@
         }
         if(token!==runToken){releaseFiles(output);return null;}
       }else if(part.type==="image"){
-        node=placeholder(part.title);
+        node=responseImage(part);
       }else if(part.type==="link"){
         node=address(part.url);
         if(!node&&part.url)node=doc.createTextNode(part.url);
@@ -1032,7 +1145,7 @@
         const value=part.type==="table" && part.headers?.length && part.rows?.length ? markdownTable(part) : part.text;
         if(value?.trim())node=renderMarkdown(value,sources);
       }
-      if(node?.textContent.trim()){body.append(node);delivered=true;}
+      if(node?.textContent.trim()||node?.querySelector?.("img")){body.append(node);delivered=true;}
     }
     if(!delivered)throw new Error(body.querySelector(".sk-file-error")?"storage":"empty");
     return output;

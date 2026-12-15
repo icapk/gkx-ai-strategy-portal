@@ -356,7 +356,68 @@
 .ai-rag-workspace .sk-grid-wrap th {color:var(--rag-text);white-space:nowrap;font-weight:600;}
 .ai-rag-workspace .sk-grid-wrap td {min-width:5em;vertical-align:top;}
 .ai-rag-workspace .sk-grid-wrap td:first-child {min-width:3em;}
-.ai-rag-workspace .sk-image-placeholder {color:var(--rag-muted);font-size:14px;}
+.ai-rag-workspace .sk-inline-image {display:block;max-width:100%;line-height:1.6;}
+.ai-rag-workspace .sk-inline-image > button {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  border:0;
+  border-radius:9px;
+  padding:0;
+  overflow:hidden;
+  background:transparent;
+  cursor:zoom-in;
+}
+.ai-rag-workspace .sk-inline-image img {
+  display:block;
+  max-width:100%;
+  max-height:320px;
+  width:auto;
+  height:auto;
+  object-fit:contain;
+}
+.ai-rag-workspace .sk-inline-image > span {display:block;color:var(--rag-muted);font-size:13px;margin-top:5px;}
+.ai-rag-workspace .sk-inline-image.is-error {color:var(--rag-muted);font-size:14px;}
+#skImagePreview {
+  box-sizing:border-box;
+  margin:auto;
+  padding:0;
+  border:0;
+  background:transparent;
+  max-width:94vw;
+  max-height:94vh;
+  overflow:visible;
+}
+#skImagePreview::backdrop {background:rgba(15,24,41,.78);}
+#skImagePreview img {
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:92vw;
+  max-height:87vh;
+  object-fit:contain;
+  border-radius:8px;
+  background:white;
+  cursor:zoom-out;
+}
+#skImagePreview button {
+  display:grid;
+  place-items:center;
+  position:fixed;
+  right:24px;
+  top:20px;
+  width:36px;
+  height:36px;
+  border:0;
+  border-radius:50%;
+  color:#fff;
+  background:rgba(27,37,54,.84);
+  cursor:pointer;
+}
+#skImagePreview button:hover {background:#11213e;}
+#skImagePreview button:focus-visible {outline:2px solid white;outline-offset:3px;}
+
+
 .ai-rag-workspace .sk-asset {display:flex;align-items:center;gap:16px;color:var(--rag-text);}
 .ai-rag-workspace .sk-asset span {min-width:0;overflow-wrap:anywhere;}
 .ai-rag-workspace .sk-asset button {flex:none;color:var(--rag-blue);font-size:13px;border-color:#c8d8f6;height:30px;}
