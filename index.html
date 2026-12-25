@@ -5533,7 +5533,8 @@
           label: "工作台",
           items: [
             { label: "智能科研", url: "apps/research-reading/dist/index.html?view=research&v=20260919-local-candidate", action: "embed", embedTitle: "智能科研", hideEmbeddedToolbar: true },
-            { label: "智能阅读", url: "apps/research-reading/dist/index.html?view=reading&v=20260919-local-candidate", action: "embed", embedTitle: "智能阅读", hideEmbeddedToolbar: true }
+            { label: "智能阅读", url: "apps/research-reading/dist/index.html?view=reading&v=20260919-local-candidate", action: "embed", embedTitle: "智能阅读", hideEmbeddedToolbar: true },
+            { label: "知澜工作台", url: "https://icapk.github.io/gkx-shuguang-prototype/", target: "_self" }
           ]
         }
       ];
@@ -10798,7 +10799,7 @@
           entry = document.createElement("a");
           entry.className = "menu-entry";
           entry.href = item.url;
-          entry.target = "_blank";
+          entry.target = item.target || "_blank";
           entry.rel = "noopener noreferrer";
           entry.addEventListener("click", () => {
             closeDesktopMenu();
@@ -10834,7 +10835,7 @@
         } else if (item.url) {
           entry = document.createElement("a");
           entry.href = item.url;
-          entry.target = "_blank";
+          entry.target = item.target || "_blank";
           entry.rel = "noopener noreferrer";
           entry.addEventListener("click", () => closeUtilityMenu());
         } else {
